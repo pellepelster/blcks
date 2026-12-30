@@ -8,6 +8,7 @@
 
 mod api;
 mod changes;
+mod constants;
 mod discovery;
 mod images;
 mod ingredients;
@@ -21,7 +22,6 @@ mod values;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_authentication::{UserDirectory, parse_address};
@@ -45,10 +45,14 @@ use tokio::time::sleep;
 
 pub use self::changes::ListChanges;
 use self::changes::Notifier;
+use self::constants::{
+    CLEAN_UP_INTERVAL, DATABASE, KEEP_LISTS, KEEP_UNUSED_PHOTOS, MIN_FREE_SPACE_FOR_LISTS,
+};
+pub use self::constants::{DEFAULT_LIMIT, MAX_LIMIT, MAX_PHOTO_SIZE, THUMBNAIL_SIZE};
 use self::discovery::Limit;
 pub use self::discovery::{DiscoveredItem, Recognizer};
+pub use self::photos::PhotoContent;
 use self::photos::Photos;
-pub use self::photos::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
 use self::store::StoredPhoto;
 pub use self::store::{Category, Item, List, Photo, Suggestion, Time};
 use self::texts::{Language, Text};
@@ -70,22 +74,6 @@ static USER_SETTINGS: ModuleSettings = ModuleSettings {
     description: "Only for you, others do not see it.",
     settings: &[&AI],
 };
-
-/// The name of the database.
-const DATABASE: &str = "grocery";
-
-/// Less than for photos, so that lists can still be changed when there is no room for photos. Without a
-/// limit, a user could stop the whole node by adding items.
-const MIN_FREE_SPACE: u64 = 64 * 1024 * 1024;
-
-/// How long a photo is kept that no item has (GROCERY-7).
-const KEEP_UNUSED_PHOTOS: Duration = Duration::from_secs(24 * 60 * 60);
-/// How long private lists stay after their owner was deleted (LIST-4).
-const KEEP_LISTS: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-const CLEAN_UP_INTERVAL: Duration = Duration::from_secs(60 * 60);
-
-pub const DEFAULT_LIMIT: u32 = 50;
-pub const MAX_LIMIT: u32 = 100;
 
 /// Which part of a list is requested.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,7 +174,11 @@ impl GroceryStorage {
     ) -> Result<Self, BoxError> {
         let path = directory.database(GroceryModule::TYPE, ModuleId::DEFAULT, DATABASE);
         Ok(Self {
-            database: Arc::new(EncryptedDatabase::open(&path, keys, store::MIGRATIONS)?),
+            database: Arc::new(EncryptedDatabase::open(
+                &path,
+                keys,
+                crate::constants::MIGRATIONS,
+            )?),
             photos: Photos::open(directory, keys)?,
         })
     }
@@ -291,7 +283,7 @@ impl GroceryModule {
             noticed: Mutex::default(),
             missing: Mutex::default(),
             notifier: Notifier::default(),
-            min_free_space: MIN_FREE_SPACE,
+            min_free_space: MIN_FREE_SPACE_FOR_LISTS,
             clock,
         }
     }
@@ -863,7 +855,12 @@ impl Module for GroceryModule {
     }
 
     fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
-        api::endpoints(&self)
+        let mut all = api::lists(&self);
+        all.extend(api::categories(&self));
+        all.extend(api::items(&self));
+        all.extend(api::photos::endpoints(&self));
+        all.push(api::changes::endpoint(&self));
+        all
     }
 
     fn user_settings(&self) -> Option<&'static ModuleSettings> {

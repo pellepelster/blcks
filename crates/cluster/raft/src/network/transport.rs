@@ -5,7 +5,6 @@
 
 use std::io;
 use std::sync::Arc;
-use std::time::Duration;
 
 use blcks_encryption::{Key, Secret};
 use hkdf::Hkdf;
@@ -16,19 +15,9 @@ use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::time::timeout;
 
-const PROTOCOL: &str = "Noise_NNpsk0_25519_ChaChaPoly_BLAKE2s";
-const PROLOGUE: &[u8] = b"blcks/v1";
-
-/// Upper limit of the Noise protocol for a single frame, including the authentication tag.
-const MAX_FRAME: usize = 65535;
-const TAG: usize = 16;
-/// Every frame starts with a byte that tells whether the message continues in the next one.
-const MAX_CHUNK: usize = MAX_FRAME - TAG - 1;
-const LAST_CHUNK: u8 = 0;
-const MORE_CHUNKS: u8 = 1;
-
-/// A peer that was silent for this long is considered gone.
-const SILENCE_TIMEOUT: Duration = Duration::from_secs(15);
+use crate::constants::{
+    LAST_CHUNK, MAX_CHUNK, MAX_FRAME, MORE_CHUNKS, PROLOGUE, PROTOCOL, SILENCE_TIMEOUT,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum TransportError {

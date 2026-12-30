@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use blcks_module::ModuleId;
 use blcks_module_cluster::testing;

@@ -11,7 +11,7 @@ use crate::keys;
 use crate::texts;
 
 /// Reads the data of this node, which can lag behind the leader.
-pub(super) async fn read(store: KeyValueStore, key: String) -> Result<String, Failure> {
+pub(crate) async fn read(store: KeyValueStore, key: String) -> Result<String, Failure> {
     check(&key)?;
     store
         .get(key)
@@ -20,14 +20,14 @@ pub(super) async fn read(store: KeyValueStore, key: String) -> Result<String, Fa
         .ok_or_else(Failure::not_found)
 }
 
-pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(crate) fn describe_read(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let summary = "The value of a key. It can be older than the one of other nodes";
     let mut operation = with_key(operation.summary(summary));
     operation = text::<200>(operation, "The value.");
     error::<404>(operation, "There is no such key.")
 }
 
-pub(super) async fn write(
+pub(crate) async fn write(
     store: KeyValueStore,
     key: String,
     value: String,
@@ -36,18 +36,18 @@ pub(super) async fn write(
     changed(store.set(key, value).await)
 }
 
-pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(crate) fn describe_write(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let mut operation = operation.summary("Sets the value of a key on all nodes");
     operation = error::<413>(operation, "The value is too large.");
     changes(operation)
 }
 
-pub(super) async fn delete(store: KeyValueStore, key: String) -> Result<StatusCode, Failure> {
+pub(crate) async fn delete(store: KeyValueStore, key: String) -> Result<StatusCode, Failure> {
     check(&key)?;
     changed(store.delete(key).await)
 }
 
-pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(crate) fn describe_delete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let summary = "Deletes a key on all nodes. Also succeeds if there is no such key";
     changes(operation.summary(summary))
 }

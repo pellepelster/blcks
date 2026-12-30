@@ -14,10 +14,11 @@ use super::model::{
     PhotoQueryRequest,
 };
 use super::*;
+use crate::constants::{
+    BUSY, DISCOVER_PATH, FEATURES_PATH, FILE_PATH, FILES_PATH, ITEM_PHOTO_CONTENT_PATH,
+    ITEM_PHOTO_PATH, NEVER_CHANGES, NO_PHOTO, PHOTO_ID, THUMBNAIL_PATH,
+};
 use crate::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
-
-/// The ID names the content, a new photo has another one.
-const NEVER_CHANGES: &str = "private, max-age=31536000, immutable";
 
 fn sent(photo: PhotoContent) -> Response {
     let content = stream::try_unfold(photo.content, async |mut content| {
@@ -36,24 +37,7 @@ fn sent(photo: PhotoContent) -> Response {
     response
 }
 
-pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
-    const UPLOAD: &str = "/files";
-    const UPLOADED: &str = "/files/{id}";
-    const THUMBNAIL: &str = "/files/{id}/thumbnail";
-    const DISCOVER: &str = "/files/{id}/discover/items";
-    const FEATURES: &str = "/features";
-    const OF_ITEM: &str = "/items/{id}/photo";
-    const CONTENT: &str = "/items/{id}/photo/{fileId}";
-    const PHOTO: (&str, &str) = ("id", "The ID of the photo.");
-    const NO_PHOTO: (u16, &str) = (
-        404,
-        "The user uploaded no such photo, or it can not be read.",
-    );
-    const BUSY: (u16, &str) = (
-        503,
-        "Too many small copies are made right now, or the token can not be checked. Try again after the \
-         seconds of `Retry-After`.",
-    );
+pub(crate) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     let upload = with!(module, async |caller in Caller, body in Body| {
         let content = StreamReader::new(body.into_data_stream().map_err(io::Error::other));
         let photo = module.add_photo(&caller.user, content).await.map_err(failed)?;
@@ -99,15 +83,21 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
         Ok(Json(GroceryDiscoveredResponse::from(items)).into_response())
     });
     vec![
-        Endpoint::new(Method::GET, FEATURES, READ, read_features, |operation| {
-            let summary = "Which functions can be used now, because they need something else";
-            Description::new(summary).returns::<GrocerySettingsResponse>(operation, 200)
-        }),
-        Endpoint::new(Method::POST, DISCOVER, WRITE, discover, |operation| {
+        Endpoint::new(
+            Method::GET,
+            FEATURES_PATH,
+            READ,
+            read_features,
+            |operation| {
+                let summary = "Which functions can be used now, because they need something else";
+                Description::new(summary).returns::<GrocerySettingsResponse>(operation, 200)
+            },
+        ),
+        Endpoint::new(Method::POST, DISCOVER_PATH, WRITE, discover, |operation| {
             let summary = "Finds the items in a photo of a recipe or a shopping list. The photo is sent to \
                            OpenRouter. Nothing is added to a list";
             Description {
-                ids: &[PHOTO],
+                ids: &[PHOTO_ID],
                 errors: &[
                     NO_PHOTO,
                     (409, "The user has not turned on the AI, or OpenRouter is turned off or has no API key."),
@@ -118,7 +108,7 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
             }
             .returns::<GroceryDiscoveredResponse>(operation, 200)
         }),
-        Endpoint::new(Method::POST, UPLOAD, WRITE, upload, |operation| {
+        Endpoint::new(Method::POST, FILES_PATH, WRITE, upload, |operation| {
             let summary = "Stores a photo, so that an item can get it. It is deleted after a day if none does";
             let description = Description {
                 errors: &[
@@ -142,25 +132,31 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
             operation.inner_mut().request_body = Some(ReferenceOr::Item(body));
             operation
         }),
-        Endpoint::new(Method::GET, UPLOADED, READ, read, |operation| {
+        Endpoint::new(Method::GET, FILE_PATH, READ, read, |operation| {
             let description = Description {
-                ids: &[PHOTO],
+                ids: &[PHOTO_ID],
                 errors: &[NO_PHOTO],
                 ..Description::new("A photo that the user uploaded")
             };
             returns_image(description.add_to(operation))
         }),
-        Endpoint::new(Method::GET, THUMBNAIL, READ, read_thumbnail, |operation| {
-            let description = Description {
-                ids: &[PHOTO],
-                errors: &[NO_PHOTO, BUSY],
-                ..Description::new("A small copy of a photo that the user uploaded")
-            };
-            returns_image(description.add_to(operation))
-        }),
-        Endpoint::new(Method::PUT, OF_ITEM, WRITE, set, |operation| {
+        Endpoint::new(
+            Method::GET,
+            THUMBNAIL_PATH,
+            READ,
+            read_thumbnail,
+            |operation| {
+                let description = Description {
+                    ids: &[PHOTO_ID],
+                    errors: &[NO_PHOTO, BUSY],
+                    ..Description::new("A small copy of a photo that the user uploaded")
+                };
+                returns_image(description.add_to(operation))
+            },
+        ),
+        Endpoint::new(Method::PUT, ITEM_PHOTO_PATH, WRITE, set, |operation| {
             Description {
-                ids: &[ITEM],
+                ids: &[ITEM_ID],
                 errors: &[
                     (400, "The request is not valid."),
                     NO_ITEM,
@@ -170,32 +166,44 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
             }
             .returns::<GroceryItemResponse>(operation, 200)
         }),
-        Endpoint::new(Method::DELETE, OF_ITEM, WRITE, remove, |operation| {
-            Description {
-                ids: &[ITEM],
-                errors: &[NO_ITEM],
-                ..Description::new("Removes the photo of an item")
-            }
-            .returns_nothing(operation)
-        }),
-        Endpoint::new(Method::GET, CONTENT, READ, read_of_item, |operation| {
-            let description = Description {
-                ids: &[ITEM, ("fileId", "The `photoId` of the item.")],
-                query: &[(
-                    "size",
-                    "integer",
-                    "How many pixels the longer side needs. The answer is the smallest copy that has them, or \
+        Endpoint::new(
+            Method::DELETE,
+            ITEM_PHOTO_PATH,
+            WRITE,
+            remove,
+            |operation| {
+                Description {
+                    ids: &[ITEM_ID],
+                    errors: &[NO_ITEM],
+                    ..Description::new("Removes the photo of an item")
+                }
+                .returns_nothing(operation)
+            },
+        ),
+        Endpoint::new(
+            Method::GET,
+            ITEM_PHOTO_CONTENT_PATH,
+            READ,
+            read_of_item,
+            |operation| {
+                let description = Description {
+                    ids: &[ITEM_ID, ("fileId", "The `photoId` of the item.")],
+                    query: &[(
+                        "size",
+                        "integer",
+                        "How many pixels the longer side needs. The answer is the smallest copy that has them, or \
                      else the photo itself.",
-                )],
-                errors: &[
-                    (400, "The size is not valid."),
-                    (404, "The user sees no such item, or it has another photo."),
-                    BUSY,
-                ],
-                ..Description::new("The photo of an item, for all who see the list")
-            };
-            returns_image(description.add_to(operation))
-        }),
+                    )],
+                    errors: &[
+                        (400, "The size is not valid."),
+                        (404, "The user sees no such item, or it has another photo."),
+                        BUSY,
+                    ],
+                    ..Description::new("The photo of an item, for all who see the list")
+                };
+                returns_image(description.add_to(operation))
+            },
+        ),
     ]
 }
 

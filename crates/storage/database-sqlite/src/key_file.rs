@@ -11,8 +11,7 @@ use blcks_encryption::envelope::{
 };
 use blcks_module::BoxError;
 
-/// Prevents that the encrypted data key is used for something else.
-const CONTEXT: &[u8] = b"blcks-database1";
+use crate::constants::CONTEXT;
 
 /// All functions get the path of the database.
 pub(crate) fn path_of(database: &Path) -> PathBuf {

@@ -5,13 +5,10 @@ use std::net::IpAddr;
 
 use async_trait::async_trait;
 use blcks_endpoint::Principal;
-use blcks_module::{Module, ModuleGroup};
+use blcks_module::Module;
 use zeroize::Zeroizing;
 
 use crate::token::Token;
-
-/// The group of all authentication modules (MODULE-5).
-pub const LOGIN: ModuleGroup = ModuleGroup::new("login");
 
 /// Authenticates users in one way. It lets them log in and creates their tokens, and it knows who a token
 /// belongs to when it is used. Nothing else knows what a token means. Its name is shown to those who can
@@ -55,9 +52,6 @@ pub enum LoginProgress {
     Finished(Token),
     Next(LoginStep),
 }
-
-/// The name that an answer has the state of its step by. No field can have it.
-pub const STATE: &str = "state";
 
 /// What has to be done to log in.
 #[derive(Clone, Debug, PartialEq, Eq)]

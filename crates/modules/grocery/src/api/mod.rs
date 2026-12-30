@@ -1,8 +1,8 @@
 //! Endpoints for the grocery lists. The module checks who sees and changes what (LIST-2).
 
-mod changes;
+pub(crate) mod changes;
 mod model;
-mod photos;
+pub(crate) mod photos;
 
 use std::sync::Arc;
 
@@ -30,8 +30,15 @@ use self::model::{
     GroceryListResponse, GroceryNewItemRequest, GroceryOwnerRequest, GrocerySuggestionResponse,
     ItemsQueryRequest, PageQueryRequest, PageResponse, SuggestionsQueryRequest,
 };
+use crate::constants::{
+    ANY_STATUS, CATEGORIES_PATH, CATEGORY_EXISTS, CATEGORY_IDS, CATEGORY_ORDER_PATH, CATEGORY_PATH,
+    CHECKED_QUERY, INVALID_ITEM, INVALID_NAME_OR_ICON, ITEM_CATEGORY_PATH, ITEM_CHECK_PATH,
+    ITEM_ID, ITEM_PATH, ITEMS_OF_LIST_PATH, ITEMS_PATH, LIST_ID, LIST_OWNER_PATH, LIST_PATH,
+    LISTS_PATH, MAX_LIMIT, NO_CATEGORY, NO_ITEM, NO_LIST, NO_PAGE, NO_ROOM, PAGE_QUERY, READ,
+    SUCCESS, SUGGESTION_PATH, SUGGESTIONS_PATH, TEXT_QUERY, UNKNOWN_CATEGORY, WRITE,
+};
 use crate::texts::{self, Text};
-use crate::{GroceryError, GroceryModule, MAX_LIMIT, Page, PageRequest};
+use crate::{GroceryError, GroceryModule, Page, PageRequest};
 
 /// Who sends a request, and in which language the answer is.
 struct Caller {
@@ -202,26 +209,6 @@ struct Description {
     errors: &'static [(u16, &'static str)],
 }
 
-const PAGE: [(&str, &str, &str); 2] = [
-    (
-        "offset",
-        "integer",
-        "Where the page starts in the whole list, 0 by default.",
-    ),
-    (
-        "limit",
-        "integer",
-        "How many entries the page has at most, 50 by default and 100 at most.",
-    ),
-];
-const LIST: (&str, &str) = ("id", "The ID of the list.");
-const ITEM: (&str, &str) = ("id", "The ID of the item.");
-const NO_LIST: (u16, &str) = (404, "The user sees no such list.");
-const NO_ITEM: (u16, &str) = (404, "The user sees no such item.");
-const NO_ROOM: (u16, &str) = (507, "The disk of the node is almost full.");
-const NO_PAGE: (u16, &str) = (400, "The page is not valid.");
-const UNKNOWN_CATEGORY: (u16, &str) = (422, "The category does not belong to the list.");
-
 impl Description {
     const fn new(summary: &'static str) -> Self {
         Self {
@@ -265,8 +252,6 @@ impl Description {
     }
 }
 
-const SUCCESS: &str = "It worked.";
-
 fn error_of<'a>(
     operation: TransformOperation<'a>,
     status: u16,
@@ -280,25 +265,14 @@ fn response<'a, T: JsonSchema + Serialize>(
     status: u16,
     description: &str,
 ) -> TransformOperation<'a> {
-    // The status has to be known before, so it is set afterwards.
-    const ANY: u16 = 299;
-    let mut operation =
-        operation.response_with::<ANY, Json<T>, _>(|response| response.description(description));
+    let mut operation = operation
+        .response_with::<ANY_STATUS, Json<T>, _>(|response| response.description(description));
     let responses = &mut operation.inner_mut().responses;
     let responses = &mut responses.get_or_insert_default().responses;
-    if let Some(response) = responses.shift_remove(&DescribedStatus::Code(ANY)) {
+    if let Some(response) = responses.shift_remove(&DescribedStatus::Code(ANY_STATUS)) {
         responses.insert(DescribedStatus::Code(status), response);
     }
     operation
-}
-
-pub(crate) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
-    let mut all = lists(module);
-    all.extend(categories(module));
-    all.extend(items(module));
-    all.extend(photos::endpoints(module));
-    all.push(changes::endpoint(module));
-    all
 }
 
 fn page_of<T, R: From<T>>(page: Page<T>) -> PageResponse<R> {
@@ -320,14 +294,7 @@ macro_rules! with {
 
 use with;
 
-const READ: Permission = Permission::ListsRead;
-const WRITE: Permission = Permission::ListsWrite;
-
-fn lists(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
-    const ALL: &str = "/lists";
-    const ONE: &str = "/lists/{id}";
-    const OWNER: &str = "/lists/{id}/owner";
-    const INVALID: (u16, &str) = (400, "The name or the icon is not valid, or the request is.");
+pub(crate) fn lists(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     let read_all = with!(module, async |caller in Caller, Paged(page) in Paged| {
         let lists = module.lists(&caller.user, caller.language, page).await;
         Ok(Json(page_of::<_, GroceryListResponse>(lists.map_err(failed)?)).into_response())
@@ -360,12 +327,12 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     vec![
         Endpoint::new(
             Method::PUT,
-            OWNER,
+            LIST_OWNER_PATH,
             Permission::ListsAssign,
             set_owner,
             |operation| {
                 Description {
-                ids: &[LIST],
+                ids: &[LIST_ID],
                 errors: &[
                     (400, "The request is not valid."),
                     (404, "There is no such shared list."),
@@ -380,20 +347,20 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
             .returns::<GroceryListResponse>(operation, 200)
             },
         ),
-        Endpoint::new(Method::GET, ALL, READ, read_all, |operation| {
+        Endpoint::new(Method::GET, LISTS_PATH, READ, read_all, |operation| {
             let summary =
                 "The lists of the user, and those that others share. Who never had one gets one";
             Description {
-                query: &PAGE,
+                query: &PAGE_QUERY,
                 errors: &[NO_PAGE],
                 ..Description::new(summary)
             }
             .returns::<PageResponse<GroceryListResponse>>(operation, 200)
         }),
-        Endpoint::new(Method::POST, ALL, WRITE, add, |operation| {
+        Endpoint::new(Method::POST, LISTS_PATH, WRITE, add, |operation| {
             Description {
                 errors: &[
-                    INVALID,
+                    INVALID_NAME_OR_ICON,
                     (
                         409,
                         "The user has too many lists, or another one with this name.",
@@ -404,19 +371,19 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
             }
             .returns::<GroceryListResponse>(operation, 201)
         }),
-        Endpoint::new(Method::GET, ONE, READ, read, |operation| {
+        Endpoint::new(Method::GET, LIST_PATH, READ, read, |operation| {
             Description {
-                ids: &[LIST],
+                ids: &[LIST_ID],
                 errors: &[NO_LIST],
                 ..Description::new("A list")
             }
             .returns::<GroceryListResponse>(operation, 200)
         }),
-        Endpoint::new(Method::PUT, ONE, WRITE, change, |operation| {
+        Endpoint::new(Method::PUT, LIST_PATH, WRITE, change, |operation| {
             Description {
-                ids: &[LIST],
+                ids: &[LIST_ID],
                 errors: &[
-                    INVALID,
+                    INVALID_NAME_OR_ICON,
                     (403, "Only the owner can rename or share the list."),
                     NO_LIST,
                     (409, "The owner has another list with this name."),
@@ -425,9 +392,9 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
             }
             .returns::<GroceryListResponse>(operation, 200)
         }),
-        Endpoint::new(Method::DELETE, ONE, WRITE, delete, |operation| {
+        Endpoint::new(Method::DELETE, LIST_PATH, WRITE, delete, |operation| {
             Description {
-                ids: &[LIST],
+                ids: &[LIST_ID],
                 errors: &[(404, "The user has no such list.")],
                 ..Description::new(
                     "Deletes a list and everything on it. Only its owner can do this",
@@ -438,19 +405,7 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     ]
 }
 
-fn categories(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
-    const ALL: &str = "/lists/{id}/categories";
-    const ONE: &str = "/lists/{id}/categories/{categoryId}";
-    const ORDER: &str = "/lists/{id}/categories/order";
-    const IDS: [(&str, &str); 2] = [LIST, ("categoryId", "The ID of the category.")];
-    const EXISTS: (u16, &str) = (
-        409,
-        "The list has too many categories, or another one with this name.",
-    );
-    const NO_CATEGORY: (u16, &str) = (
-        404,
-        "The user sees no such list, or it has no such category.",
-    );
+pub(crate) fn categories(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     let read = with!(module, async |caller in Caller, Ids([id]) in Ids<1>, Paged(page) in Paged| {
         let categories = module.categories(&caller.user, id, page).await;
         Ok(Json(page_of::<_, GroceryCategoryResponse>(categories.map_err(failed)?)).into_response())
@@ -479,54 +434,58 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
         Ok(StatusCode::NO_CONTENT.into_response())
     });
     vec![
-        Endpoint::new(Method::GET, ALL, READ, read, |operation| {
+        Endpoint::new(Method::GET, CATEGORIES_PATH, READ, read, |operation| {
             Description {
-                ids: &[LIST],
-                query: &PAGE,
+                ids: &[LIST_ID],
+                query: &PAGE_QUERY,
                 errors: &[NO_PAGE, NO_LIST],
                 ..Description::new("The categories of a list, in their order")
             }
             .returns::<PageResponse<GroceryCategoryResponse>>(operation, 200)
         }),
-        Endpoint::new(Method::POST, ALL, WRITE, add, |operation| {
-            const INVALID: (u16, &str) =
-                (400, "The name or the icon is not valid, or the request is.");
+        Endpoint::new(Method::POST, CATEGORIES_PATH, WRITE, add, |operation| {
             Description {
-                ids: &[LIST],
-                errors: &[INVALID, NO_LIST, EXISTS, NO_ROOM],
+                ids: &[LIST_ID],
+                errors: &[INVALID_NAME_OR_ICON, NO_LIST, CATEGORY_EXISTS, NO_ROOM],
                 ..Description::new("Adds a category at the end of a list")
             }
             .returns::<GroceryCategoryResponse>(operation, 201)
         }),
-        Endpoint::new(Method::PUT, ORDER, WRITE, order, |operation| {
+        Endpoint::new(
+            Method::PUT,
+            CATEGORY_ORDER_PATH,
+            WRITE,
+            order,
+            |operation| {
+                Description {
+                    ids: &[LIST_ID],
+                    errors: &[
+                        (
+                            400,
+                            "These are not all categories of the list, each of them once.",
+                        ),
+                        NO_LIST,
+                    ],
+                    ..Description::new("Changes the order of the categories of a list")
+                }
+                .returns::<PageResponse<GroceryCategoryResponse>>(operation, 200)
+            },
+        ),
+        Endpoint::new(Method::PUT, CATEGORY_PATH, WRITE, change, |operation| {
             Description {
-                ids: &[LIST],
-                errors: &[
-                    (
-                        400,
-                        "These are not all categories of the list, each of them once.",
-                    ),
-                    NO_LIST,
-                ],
-                ..Description::new("Changes the order of the categories of a list")
-            }
-            .returns::<PageResponse<GroceryCategoryResponse>>(operation, 200)
-        }),
-        Endpoint::new(Method::PUT, ONE, WRITE, change, |operation| {
-            Description {
-                ids: &IDS,
+                ids: &CATEGORY_IDS,
                 errors: &[
                     (400, "The name or the icon is not valid, or the request is."),
                     NO_CATEGORY,
-                    EXISTS,
+                    CATEGORY_EXISTS,
                 ],
                 ..Description::new("Changes a category of a list")
             }
             .returns::<GroceryCategoryResponse>(operation, 200)
         }),
-        Endpoint::new(Method::DELETE, ONE, WRITE, delete, |operation| {
+        Endpoint::new(Method::DELETE, CATEGORY_PATH, WRITE, delete, |operation| {
             Description {
-                ids: &IDS,
+                ids: &CATEGORY_IDS,
                 errors: &[NO_CATEGORY],
                 ..Description::new(
                     "Deletes a category of a list. Its items stay without a category",
@@ -537,18 +496,7 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     ]
 }
 
-fn items(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
-    const OF_LIST: &str = "/lists/{id}/items";
-    const SUGGESTIONS: &str = "/lists/{id}/suggestions";
-    const SUGGESTION: &str = "/lists/{id}/suggestions/{suggestionId}";
-    const ALL: &str = "/items";
-    const ONE: &str = "/items/{id}";
-    const CATEGORY: &str = "/items/{id}/category";
-    const CHECK: &str = "/items/{id}/check";
-    const INVALID: (u16, &str) = (
-        400,
-        "The name, the amount or the unit is not valid, or the request is.",
-    );
+pub(crate) fn items(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     let read_all = with!(module, async |
         caller in Caller, Ids([id]) in Ids<1>, Paged(page) in Paged, QueryOf(shown) in QueryOf<ItemsQueryRequest>
     | {
@@ -596,47 +544,53 @@ fn items(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
         Ok(StatusCode::NO_CONTENT.into_response())
     });
     vec![
-        Endpoint::new(Method::GET, OF_LIST, READ, read_all, |operation| {
-            const CHECKED: (&str, &str, &str) = (
-                "checked",
-                "boolean",
-                "Whether the latest bought item of each name that is not to buy is included.",
-            );
-            Description {
-                ids: &[LIST],
-                query: &[CHECKED, PAGE[0], PAGE[1]],
-                errors: &[NO_PAGE, NO_LIST],
-                ..Description::new("The items to buy, by the order of their categories")
-            }
-            .returns::<PageResponse<GroceryItemResponse>>(operation, 200)
-        }),
-        Endpoint::new(Method::GET, SUGGESTIONS, READ, suggest, |operation| {
-            const TEXT: (&str, &str, &str) = ("text", "string", "What the names contain.");
+        Endpoint::new(
+            Method::GET,
+            ITEMS_OF_LIST_PATH,
+            READ,
+            read_all,
+            |operation| {
+                Description {
+                    ids: &[LIST_ID],
+                    query: &[CHECKED_QUERY, PAGE_QUERY[0], PAGE_QUERY[1]],
+                    errors: &[NO_PAGE, NO_LIST],
+                    ..Description::new("The items to buy, by the order of their categories")
+                }
+                .returns::<PageResponse<GroceryItemResponse>>(operation, 200)
+            },
+        ),
+        Endpoint::new(Method::GET, SUGGESTIONS_PATH, READ, suggest, |operation| {
             let summary =
                 "The names of earlier items that are not to buy, the most used ones first";
             Description {
-                ids: &[LIST],
-                query: &[TEXT, PAGE[0], PAGE[1]],
+                ids: &[LIST_ID],
+                query: &[TEXT_QUERY, PAGE_QUERY[0], PAGE_QUERY[1]],
                 errors: &[NO_PAGE, NO_LIST],
                 ..Description::new(summary)
             }
             .returns::<PageResponse<GrocerySuggestionResponse>>(operation, 200)
         }),
-        Endpoint::new(Method::DELETE, SUGGESTION, WRITE, forget, |operation| {
-            Description {
-                ids: &[LIST, ("suggestionId", "The ID of the suggestion.")],
-                errors: &[(
-                    404,
-                    "The user sees no such list, or it has no such suggestion.",
-                )],
-                ..Description::new("Removes a suggestion, and all bought items with its name")
-            }
-            .returns_nothing(operation)
-        }),
-        Endpoint::new(Method::POST, ALL, WRITE, add, |operation| {
+        Endpoint::new(
+            Method::DELETE,
+            SUGGESTION_PATH,
+            WRITE,
+            forget,
+            |operation| {
+                Description {
+                    ids: &[LIST_ID, ("suggestionId", "The ID of the suggestion.")],
+                    errors: &[(
+                        404,
+                        "The user sees no such list, or it has no such suggestion.",
+                    )],
+                    ..Description::new("Removes a suggestion, and all bought items with its name")
+                }
+                .returns_nothing(operation)
+            },
+        ),
+        Endpoint::new(Method::POST, ITEMS_PATH, WRITE, add, |operation| {
             Description {
                 errors: &[
-                    INVALID,
+                    INVALID_ITEM,
                     (409, "There are too many items to buy."),
                     (
                         422,
@@ -648,45 +602,51 @@ fn items(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
             }
             .returns::<GroceryItemResponse>(operation, 201)
         }),
-        Endpoint::new(Method::GET, ONE, READ, read, |operation| {
+        Endpoint::new(Method::GET, ITEM_PATH, READ, read, |operation| {
             Description {
-                ids: &[ITEM],
+                ids: &[ITEM_ID],
                 errors: &[NO_ITEM],
                 ..Description::new("An item, also one that was bought")
             }
             .returns::<GroceryItemResponse>(operation, 200)
         }),
-        Endpoint::new(Method::PUT, ONE, WRITE, change, |operation| {
+        Endpoint::new(Method::PUT, ITEM_PATH, WRITE, change, |operation| {
             Description {
-                ids: &[ITEM],
-                errors: &[INVALID, NO_ITEM, UNKNOWN_CATEGORY],
+                ids: &[ITEM_ID],
+                errors: &[INVALID_ITEM, NO_ITEM, UNKNOWN_CATEGORY],
                 ..Description::new("Changes an item. What is missing is removed")
             }
             .returns::<GroceryItemResponse>(operation, 200)
         }),
-        Endpoint::new(Method::PUT, CATEGORY, WRITE, set_category, |operation| {
+        Endpoint::new(
+            Method::PUT,
+            ITEM_CATEGORY_PATH,
+            WRITE,
+            set_category,
+            |operation| {
+                Description {
+                    ids: &[ITEM_ID],
+                    errors: &[
+                        (400, "The request is not valid."),
+                        NO_ITEM,
+                        UNKNOWN_CATEGORY,
+                    ],
+                    ..Description::new("Changes the category of an item")
+                }
+                .returns::<GroceryItemResponse>(operation, 200)
+            },
+        ),
+        Endpoint::new(Method::POST, ITEM_CHECK_PATH, WRITE, check, |operation| {
             Description {
-                ids: &[ITEM],
-                errors: &[
-                    (400, "The request is not valid."),
-                    NO_ITEM,
-                    UNKNOWN_CATEGORY,
-                ],
-                ..Description::new("Changes the category of an item")
-            }
-            .returns::<GroceryItemResponse>(operation, 200)
-        }),
-        Endpoint::new(Method::POST, CHECK, WRITE, check, |operation| {
-            Description {
-                ids: &[ITEM],
+                ids: &[ITEM_ID],
                 errors: &[(404, "The user sees no such item that is to buy.")],
                 ..Description::new("The item was bought")
             }
             .returns::<GroceryItemResponse>(operation, 200)
         }),
-        Endpoint::new(Method::DELETE, ONE, WRITE, delete, |operation| {
+        Endpoint::new(Method::DELETE, ITEM_PATH, WRITE, delete, |operation| {
             Description {
-                ids: &[ITEM],
+                ids: &[ITEM_ID],
                 errors: &[NO_ITEM],
                 ..Description::new("Deletes an item, also from the history of the list")
             }

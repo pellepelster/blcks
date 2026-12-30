@@ -6,9 +6,8 @@ use blcks_module::BoxError;
 use rusqlite::{Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 
+use crate::constants::{SET_SQL, SNAPSHOT_VERSION};
 use crate::key_value::Payload;
-
-const SET: &str = "INSERT OR REPLACE INTO key_value (key, value) VALUES (?1, ?2)";
 
 #[derive(Serialize, Deserialize)]
 pub(crate) enum Command {
@@ -26,9 +25,6 @@ pub(crate) enum Command {
         value: String,
     },
 }
-
-/// The only one that this node can read, and the one that it writes.
-const SNAPSHOT_VERSION: u32 = 1;
 
 /// The only part of a snapshot that must never change.
 #[derive(Deserialize)]
@@ -53,7 +49,7 @@ pub(crate) fn check(change: &Payload) -> Result<(), BoxError> {
 pub(crate) fn apply(transaction: &Transaction, change: &Payload) -> Result<bool, BoxError> {
     match change.parse()? {
         Command::Set { key, value } => {
-            transaction.prepare_cached(SET)?.execute((key, value))?;
+            transaction.prepare_cached(SET_SQL)?.execute((key, value))?;
         }
         Command::Delete { key } => {
             transaction
@@ -68,7 +64,7 @@ pub(crate) fn apply(transaction: &Transaction, change: &Payload) -> Result<bool,
             if get(transaction, &key)? != expected {
                 return Ok(false);
             }
-            transaction.prepare_cached(SET)?.execute((key, value))?;
+            transaction.prepare_cached(SET_SQL)?.execute((key, value))?;
         }
     }
     Ok(true)
@@ -92,7 +88,7 @@ pub(crate) fn restore(transaction: &Transaction, snapshot: &Payload) -> Result<(
     }
     let Snapshot { pairs, .. } = snapshot.parse()?;
     transaction.execute("DELETE FROM key_value", [])?;
-    let mut set = transaction.prepare_cached(SET)?;
+    let mut set = transaction.prepare_cached(SET_SQL)?;
     for pair in pairs {
         set.execute(pair)?;
     }
@@ -123,7 +119,7 @@ pub(crate) fn list(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::MIGRATIONS;
+    use crate::constants::MIGRATIONS;
 
     fn database() -> Connection {
         let connection = Connection::open_in_memory().unwrap();

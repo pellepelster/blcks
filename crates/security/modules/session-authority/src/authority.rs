@@ -1,8 +1,6 @@
 //! Signs the tokens of all sessions. The key is made from the secret of the cluster, so sessions survive a
 //! restart, and all nodes accept them. All sessions end when the secret is changed.
 
-use std::time::Duration;
-
 use async_trait::async_trait;
 use base64ct::{Base64Unpadded, Base64UrlUnpadded, Encoding};
 use blcks_authentication::Token;
@@ -12,15 +10,13 @@ use ed25519_dalek::pkcs8::EncodePrivateKey;
 use ed25519_dalek::{SigningKey, VerifyingKey};
 use hkdf::Hkdf;
 use jsonwebtoken::{
-    Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode, get_current_timestamp,
+    DecodingKey, EncodingKey, Header, Validation, decode, encode, get_current_timestamp,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-pub const SESSION_DURATION: Duration = Duration::from_secs(8 * 60 * 60);
-/// With Ed25519.
-const ALGORITHM: Algorithm = Algorithm::EdDSA;
+use crate::constants::{ALGORITHM, SESSION_DURATION};
 
 /// What a token says. Everybody who has the token can read it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,6 +151,8 @@ pub trait EndedSessions: Send + Sync + 'static {
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
+
+    use jsonwebtoken::Algorithm;
 
     use super::*;
     use blcks_authentication::is_jwt;

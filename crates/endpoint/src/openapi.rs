@@ -8,10 +8,8 @@ use aide::transform::{TransformOperation, TransformResponse};
 use axum::Json;
 use schemars::{JsonSchema, Schema, json_schema};
 
+pub use crate::constants::TOKEN;
 use crate::failure::ApiErrorResponse;
-
-/// The name of the security scheme.
-pub const TOKEN: &str = "token";
 
 /// Known because all endpoints with a token have errors.
 pub fn errors() -> Schema {

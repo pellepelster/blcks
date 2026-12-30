@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
-const MAX_SIZE: usize = 64 * 1024;
+use crate::constants::MAX_SIZE;
 
 /// Only what the node needs to start or join its cluster, and the admin token (SETTINGS-4). Everything is optional
 /// here, because parameters can replace it.

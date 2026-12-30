@@ -830,7 +830,7 @@ async fn a_user_has_a_limited_number_of_lists() {
     let test = Test::new();
     test.add_list(BEN, "Party", true).await;
     let mut lists = Vec::new();
-    for number in 0..values::MAX_LISTS {
+    for number in 0..crate::constants::MAX_LISTS {
         lists.push(test.add_list(ANNA, &number.to_string(), false).await);
     }
     let add = || {
@@ -849,7 +849,7 @@ async fn a_list_has_a_limited_number_of_items_to_buy() {
     let list = test.add_list(ANNA, "Food", false).await;
     let other = test.add_list(ANNA, "Other", false).await;
     let mut items = Vec::new();
-    for number in 0..values::MAX_ITEMS {
+    for number in 0..crate::constants::MAX_ITEMS {
         items.push(test.add(ANNA, list, &number.to_string()).await);
     }
     let add = || test.module.add_item(ANNA, new_item(list, "Last"));
@@ -866,7 +866,7 @@ async fn a_list_has_a_limited_number_of_items_to_buy() {
 async fn a_list_has_a_limited_number_of_categories() {
     let test = Test::new();
     let list = test.add_list(ANNA, "Food", false).await;
-    for number in 9..values::MAX_CATEGORIES {
+    for number in 9..crate::constants::MAX_CATEGORIES {
         test.add_category(ANNA, list, &number.to_string()).await;
     }
     let add = || {

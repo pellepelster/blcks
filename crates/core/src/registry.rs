@@ -6,7 +6,6 @@ use std::future::poll_fn;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, Weak};
 use std::task::Poll;
-use std::time::Duration;
 
 use blcks_module::{
     BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, check_descriptions, is_enabled,
@@ -16,10 +15,8 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
 
+use crate::constants::HEALTH_TIMEOUT;
 use crate::progress;
-
-/// Modules that need longer to report their health are unavailable.
-const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 
 type Running = Pin<Box<dyn Future<Output = Result<(), BoxError>> + Send>>;
 

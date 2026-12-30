@@ -7,6 +7,7 @@
 )]
 
 mod api;
+mod constants;
 mod entries;
 pub mod keys;
 pub mod storage;
@@ -20,17 +21,18 @@ mod user_data;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use blcks_endpoint::Endpoint;
+use axum::extract::Path;
+use axum::http::Method;
+use blcks_endpoint::{Endpoint, Permission};
 use blcks_module::{BoxError, Health, Module, ModuleId, ModuleType};
 use blcks_raft::{KeyValueStore, NetworkHealth, Node};
 use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
 pub use self::api::{no_leader, not_changed, not_written};
+use self::constants::{KEY_PATH, TYPE};
 pub use self::entries::ModuleEntriesStore;
 pub use self::user_data::{TemporaryData, UserDataCleaner, UserDataKey, UserDataStore};
-
-const TYPE: ModuleType = ModuleType::new("cluster");
 
 /// Joins the cluster, and accepts connections from other nodes.
 pub struct RaftClusterModule {
@@ -87,7 +89,22 @@ impl Module for RaftClusterModule {
     }
 
     fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
-        api::endpoints(&self.node)
+        use Permission::{DataRead, DataWrite, HealthRead};
+        use api::describe_status;
+        use api::key_value::{self, describe_delete, describe_read, describe_write};
+        let node = self.node.clone();
+        let first = KeyValueStore::new(node.clone());
+        let (second, third) = (first.clone(), first.clone());
+        let status = move || api::status(node);
+        let read = move |Path(key)| key_value::read(first, key);
+        let write = move |Path(key), value: String| key_value::write(second, key, value);
+        let delete = move |Path(key)| key_value::delete(third, key);
+        vec![
+            Endpoint::new(Method::GET, "/status", HealthRead, status, describe_status),
+            Endpoint::new(Method::GET, KEY_PATH, DataRead, read, describe_read),
+            Endpoint::new(Method::PUT, KEY_PATH, DataWrite, write, describe_write),
+            Endpoint::new(Method::DELETE, KEY_PATH, DataWrite, delete, describe_delete),
+        ]
     }
 
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {

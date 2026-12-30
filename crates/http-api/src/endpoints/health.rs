@@ -16,10 +16,8 @@ use blcks_module::HealthStatus;
 use self::model::ClusterHealthResponse;
 pub(crate) use self::model::{HealthStatusResponse, ModuleHealthResponse, NodeResponse};
 use crate::ApiState;
+use crate::constants::{HEALTH_UNAVAILABLE, HEALTH_WORKS};
 use crate::openapi::module_health_response;
-
-const WORKS: &str = "Healthy or degraded.";
-const UNAVAILABLE: &str = "Unavailable, or the token can not be checked right now.";
 
 pub(super) async fn cluster_health(
     State(api): State<Arc<ApiState>>,
@@ -44,10 +42,10 @@ pub(super) fn describe_cluster_health(operation: TransformOperation<'_>) -> Tran
     operation
         .summary(summary)
         .response_with::<200, Json<ClusterHealthResponse>, _>(|response| {
-            response.description(WORKS)
+            response.description(HEALTH_WORKS)
         })
         .response_with::<503, Json<ClusterHealthResponse>, _>(|response| {
-            or_errors(response.description(UNAVAILABLE))
+            or_errors(response.description(HEALTH_UNAVAILABLE))
         })
 }
 
@@ -64,8 +62,8 @@ pub(super) fn describe_module_health<'a>(
     key: &str,
 ) -> TransformOperation<'a> {
     let operation = operation.summary("The health of the module on this node");
-    let operation = module_health_response::<200>(operation, key, WORKS);
-    module_health_response::<503>(operation, key, UNAVAILABLE)
+    let operation = module_health_response::<200>(operation, key, HEALTH_WORKS);
+    module_health_response::<503>(operation, key, HEALTH_UNAVAILABLE)
 }
 
 fn status_code(status: HealthStatus) -> StatusCode {

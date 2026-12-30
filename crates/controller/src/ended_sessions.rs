@@ -6,8 +6,7 @@ use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule};
 use blcks_module_session_authority::{EndedSessions, SESSION_DURATION, Session};
 use blcks_raft::WriteError;
 
-/// The name of the list (DATA-5).
-const ENDED_SESSIONS: &str = "ended-sessions";
+use crate::constants::ENDED_SESSIONS;
 
 /// Each entry has the id of a session as its name, and the time when it expires as its value.
 pub(crate) struct ReplicatedEndedSessions(ModuleEntriesStore);

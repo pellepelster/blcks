@@ -5,9 +5,7 @@ use std::sync::Arc;
 use tokio::sync::broadcast::{self, error::RecvError};
 
 use crate::GroceryModule;
-
-/// How many changes are kept for a client that is slower than the changes.
-const BUFFER: usize = 256;
+use crate::constants::CHANGES_BUFFER;
 
 #[derive(Clone, Copy, Debug)]
 struct Change {
@@ -20,7 +18,7 @@ pub(crate) struct Notifier(broadcast::Sender<Change>);
 
 impl Default for Notifier {
     fn default() -> Self {
-        Self(broadcast::Sender::new(BUFFER))
+        Self(broadcast::Sender::new(CHANGES_BUFFER))
     }
 }
 

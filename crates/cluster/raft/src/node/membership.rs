@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::time::Duration;
 
 use blcks_module::BoxError;
 use openraft::async_runtime::WatchReceiver;
@@ -10,11 +9,10 @@ use openraft::{ChangeMembers, Membership};
 use tokio::time::sleep;
 use uuid::Uuid;
 
-use super::{JOIN_TIMEOUT, Node};
+use super::Node;
+use crate::constants::{JOIN_INTERVAL, JOIN_TIMEOUT};
 use crate::model::{Member, RaftId};
 use crate::network::{Request, Response};
-
-const JOIN_INTERVAL: Duration = Duration::from_millis(500);
 
 #[derive(Debug, thiserror::Error)]
 #[error(

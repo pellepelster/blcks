@@ -15,7 +15,7 @@ use blcks_base::time_since_1970;
 use self::model::{AppCodeResponse, AppCodeStatusResponse, SessionResponse};
 use super::login::{TokenResponse, not_stored};
 use crate::ApiState;
-use crate::app_codes::CODE_DURATION;
+use crate::constants::CODE_DURATION;
 use crate::gate::token_of;
 use crate::texts;
 use blcks_endpoint::Failure;

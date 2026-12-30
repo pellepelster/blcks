@@ -4,7 +4,6 @@ use std::error::Error as _;
 use std::io;
 use std::iter::successors;
 use std::net::IpAddr;
-use std::time::Duration;
 
 use blcks_base::hex;
 use blcks_encryption::Key;
@@ -17,9 +16,8 @@ use lettre::transport::smtp::client::{CertificateStore, Tls, TlsParameters};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
 use zeroize::Zeroizing;
 
+use crate::constants::TIMEOUT;
 use crate::texts;
-
-const TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Encryption {

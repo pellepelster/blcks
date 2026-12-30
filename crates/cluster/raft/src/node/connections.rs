@@ -11,21 +11,13 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{sleep, timeout};
 
 use super::Node;
+use crate::constants::{
+    CONNECT_TIMEOUT, MAX_HANDSHAKES, MAX_HANDSHAKES_PER_CLIENT, MAX_RETRY_DELAY, MIN_RETRY_DELAY,
+    MISCONFIGURED_AFTER, MISCONFIGURED_RETRY_DELAY,
+};
 use crate::model::PeerAddress;
 use crate::network::transport::{self, Reader, TransportError, Writer};
 use crate::network::{Direction, Hello, HelloError, PeerInfo, Versions};
-
-/// Connections that are not authenticated yet, so that nobody can block others without knowing the secret.
-const MAX_HANDSHAKES: usize = 256;
-const MAX_HANDSHAKES_PER_CLIENT: usize = 16;
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-const MIN_RETRY_DELAY: Duration = Duration::from_millis(250);
-/// Short enough to not delay elections much after an outage.
-const MAX_RETRY_DELAY: Duration = Duration::from_secs(5);
-/// For problems that do not go away by themselves, like a different secret.
-const MISCONFIGURED_RETRY_DELAY: Duration = Duration::from_secs(30);
-/// Before that, the peer could also have closed the connection because it had too many handshakes.
-const MISCONFIGURED_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Debug, thiserror::Error)]
 enum ConnectError {

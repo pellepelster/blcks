@@ -10,11 +10,8 @@ use blcks_raft::{KeyValueStore, WriteError};
 use serde::{Deserialize, Serialize};
 
 use crate::ModuleEntriesStore;
-use crate::keys::{PREFIX, key_of};
-
-/// How long expired data is still stored, in seconds. So that a node whose clock is behind does not take it
-/// for data that never existed.
-const KEEP_DURATION: u64 = 60 * 60;
+use crate::constants::{KEEP_DURATION, PREFIX};
+use crate::keys::key_of;
 
 /// What an entry belongs to. Made from the id of a user, or from it and a name if a user can have several.
 #[derive(Clone, Copy, Debug)]

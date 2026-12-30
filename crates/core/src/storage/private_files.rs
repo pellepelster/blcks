@@ -11,8 +11,7 @@ use std::path::{Path, PathBuf};
 use blcks_module::BoxError;
 use uuid::Uuid;
 
-/// Extension of files that are not complete yet.
-pub const TEMPORARY: &str = "tmp";
+pub use crate::constants::TEMPORARY;
 
 /// Creates a directory, and all missing parents.
 pub fn create_directory(path: &Path) -> io::Result<()> {

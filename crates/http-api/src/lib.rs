@@ -8,6 +8,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod app_codes;
+mod constants;
 mod endpoints;
 mod gate;
 mod headers;

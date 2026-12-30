@@ -10,8 +10,7 @@ use uuid::Uuid;
 use super::index::{IndexEntry, ObjectIndex};
 use super::metadata::StoredMetadata;
 use super::storage::Changes;
-
-const DELETING: &str = "deleting unused files";
+use crate::constants::DELETING;
 
 pub(crate) fn read_metadata(
     files: &EncryptedFiles,

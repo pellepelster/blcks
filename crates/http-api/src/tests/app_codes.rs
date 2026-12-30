@@ -2,7 +2,8 @@ use base64ct::{Base64UrlUnpadded, Encoding};
 use blcks_raft::KeyValueStore;
 use tempfile::TempDir;
 
-use crate::app_codes::{AppCodes, CODE_DURATION};
+use crate::app_codes::AppCodes;
+use crate::constants::CODE_DURATION;
 
 const NOW: u64 = 1_800_000_000;
 

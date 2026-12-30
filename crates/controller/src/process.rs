@@ -2,14 +2,12 @@
 
 use std::io;
 use std::pin::pin;
-use std::time::Duration;
 
 use rustix::process::{DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit};
 use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::time::Instant;
 
-/// Signals within this time belong together, e.g. if a terminal and a script both send one.
-const SAME_SIGNAL: Duration = Duration::from_secs(1);
+use crate::constants::SAME_SIGNAL;
 
 /// Prevents core dumps, and that other processes of the same user can read the memory. Files in
 /// `/proc/self` can not be opened anymore after this. Not done in debug builds, so that debuggers
@@ -73,6 +71,8 @@ impl StopSignal {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use std::future::pending;
     use std::io::{BufRead, BufReader};
     use std::process::{Child, Command, Stdio};

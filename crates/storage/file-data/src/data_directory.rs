@@ -7,8 +7,7 @@ use std::path::{Path, PathBuf};
 
 use blcks_core::storage::private_files::create_directory;
 
-/// The unit of `MetadataExt::blocks`, independent of the file system.
-const BLOCK: u64 = 512;
+use crate::constants::BLOCK;
 
 pub struct DataDirectory(PathBuf);
 

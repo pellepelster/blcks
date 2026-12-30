@@ -20,6 +20,7 @@ use blcks_settings::{Setting, Settings, accept};
 pub(crate) use self::model::ModuleSettingsResponse;
 use self::model::{SettingResponse, SettingsRequest, SettingsResponse, UserSettingsResponse};
 use crate::ApiState;
+use crate::constants::NO_ACCOUNT;
 use crate::texts;
 use blcks_endpoint::Failure;
 use blcks_endpoint::openapi::{error, json_errors, unexpected_error};
@@ -75,9 +76,6 @@ pub(super) fn describe_list_own(operation: TransformOperation<'_>) -> TransformO
         });
     unexpected_error(operation)
 }
-
-/// Several people can have the credentials, and would change the settings of each other.
-const NO_ACCOUNT: &str = "Several people can use this token, so it has no settings of its own.";
 
 /// Reads the data of this node, which can lag behind the leader.
 pub(super) async fn read_own(

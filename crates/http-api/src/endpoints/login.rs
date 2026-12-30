@@ -19,12 +19,11 @@ use self::model::{
     AppLoginRequest, LoginRequest, LoginResponse, LoginResultResponse, LoginStepResponse,
 };
 use crate::ApiState;
+use crate::constants::LOGIN_UNAVAILABLE;
 use crate::endpoints::session::now;
 use crate::texts;
 use blcks_endpoint::Failure;
 use blcks_endpoint::openapi::{error, json_errors};
-
-const UNAVAILABLE: &str = "This login is not available right now.";
 
 /// All ways to log in.
 pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<LoginResponse>> {
@@ -53,7 +52,7 @@ pub(super) async fn begin(
 
 pub(super) fn describe_begin(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let operation = operation.summary("What is needed to log in");
-    error::<503>(operation, UNAVAILABLE)
+    error::<503>(operation, LOGIN_UNAVAILABLE)
 }
 
 /// Has a secret, so nobody must keep a copy.
@@ -97,7 +96,7 @@ pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformO
         operation,
         "Too many logins failed. The header `Retry-After` has the seconds to wait.",
     );
-    error::<503>(operation, UNAVAILABLE)
+    error::<503>(operation, LOGIN_UNAVAILABLE)
 }
 
 /// Returns the token of a new session, which does not expire (SECURITY-1).
@@ -132,7 +131,7 @@ pub(super) fn describe_log_in_app(operation: TransformOperation<'_>) -> Transfor
         operation,
         "The code is wrong, has expired or was already used.",
     );
-    error::<503>(operation, UNAVAILABLE)
+    error::<503>(operation, LOGIN_UNAVAILABLE)
 }
 
 fn failed(failure: LoginFailure) -> Failure {

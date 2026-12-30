@@ -1,5 +1,6 @@
 //! What a module needs to define its own endpoints (API-11). Serves nothing itself.
 
+mod constants;
 mod endpoint;
 mod failure;
 pub mod openapi;

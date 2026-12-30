@@ -1,14 +1,9 @@
 //! Asks an AI for the ingredients of a recipe, or for the items of a shopping list, in a photo.
 
-use std::time::Duration;
-
 use blcks_module_openrouter::{OpenRouterError, Question};
 use serde_json::{Value, json};
 
-/// Found with photos of real recipes.
-const PROMPT: &str = include_str!("ingredients_prompt.txt");
-
-const TIMEOUT: Duration = Duration::from_secs(90);
+use crate::constants::{PROMPT, RECOGNITION_TIMEOUT};
 
 pub(crate) fn question<'a>(image: &'a [u8], content_type: &'a str) -> Question<'a> {
     Question {
@@ -16,7 +11,7 @@ pub(crate) fn question<'a>(image: &'a [u8], content_type: &'a str) -> Question<'
         image,
         content_type,
         schema: Some(schema()),
-        timeout: TIMEOUT,
+        timeout: RECOGNITION_TIMEOUT,
     }
 }
 

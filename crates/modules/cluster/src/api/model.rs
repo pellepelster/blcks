@@ -6,7 +6,7 @@ use serde::Serialize;
 
 /// The cluster as a node sees it.
 #[derive(Serialize, JsonSchema)]
-pub(super) struct ClusterStatusResponse {
+pub(crate) struct ClusterStatusResponse {
     /// The node that answers.
     id: String,
     /// The node that all changes go through, null if there is none right now.

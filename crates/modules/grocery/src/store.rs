@@ -3,31 +3,17 @@
 
 use std::collections::HashSet;
 
-use blcks_database_sqlite::{Migration, migration};
 use blcks_module::BoxError;
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, ffi};
 
-use crate::texts::{self, Language, Text};
-use crate::values::{
-    CategoryValues, CheckedItem, ListValues, MAX_CATEGORIES, MAX_ITEMS, MAX_LISTS, name_key,
+use crate::constants::{
+    ITEM_COLUMNS, MAX_CATEGORIES, MAX_ITEMS, MAX_LISTS, ON_VISIBLE, SHOWN_ITEMS_SQL,
+    SUGGESTIONS_SQL, UNUSED_PHOTOS_SQL, VISIBLE,
 };
+use crate::texts::{self, Language, Text};
+use crate::values::{CategoryValues, CheckedItem, ListValues, name_key};
 use crate::{GroceryError, Page, PageRequest};
-
-pub(crate) const MIGRATIONS: &[Migration] = &[
-    migration!("V1__create_lists"),
-    migration!("V2__create_photos"),
-    migration!("V3__create_users"),
-];
-
-/// The lists that a user sees (LIST-2). The user always is the first parameter.
-const VISIBLE: &str = "deleted_at IS NULL AND (owner = ?1 OR shared = 1)";
-/// The items and categories on these lists.
-const ON_VISIBLE: &str = "deleted_at IS NULL AND list_id IN \
-                          (SELECT id FROM lists WHERE deleted_at IS NULL AND (owner = ?1 OR shared = 1))";
-/// In the order of `Item::read`.
-const ITEM: &str =
-    "id, list_id, name, amount, unit, category_id, checked_at, created_at, updated_at, photo_id";
 
 /// Milliseconds since 1970.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -416,23 +402,10 @@ pub(crate) fn items(
     page: PageRequest,
 ) -> Result<Page<Item>, BoxError> {
     check_visible(connection, user, list)?;
-    const SHOWN: &str = "
-        WITH to_buy AS (
-            SELECT * FROM items WHERE list_id = ?1 AND deleted_at IS NULL AND checked_at IS NULL
-        ), bought AS (
-            SELECT id, row_number() OVER (PARTITION BY name_key ORDER BY checked_at DESC, id DESC) AS number
-            FROM items
-            WHERE ?2 AND list_id = ?1 AND deleted_at IS NULL AND checked_at IS NOT NULL
-                AND name_key NOT IN (SELECT name_key FROM to_buy)
-        ), shown AS (
-            SELECT * FROM to_buy
-            UNION ALL
-            SELECT * FROM items WHERE id IN (SELECT id FROM bought WHERE number = 1)
-        )";
-    let total = format!("{SHOWN} SELECT count(*) FROM shown");
+    let total = format!("{SHOWN_ITEMS_SQL} SELECT count(*) FROM shown");
     let total = connection.query_row(&total, (list, checked), |row| row.get(0))?;
     let mut select = connection.prepare_cached(&format!(
-        "{SHOWN} SELECT {ITEM} FROM shown
+        "{SHOWN_ITEMS_SQL} SELECT {ITEM_COLUMNS} FROM shown
          ORDER BY (SELECT position FROM categories
                    WHERE id = shown.category_id AND deleted_at IS NULL) NULLS LAST,
              checked_at IS NOT NULL, checked_at DESC, id
@@ -444,7 +417,7 @@ pub(crate) fn items(
 
 /// Also one that was bought.
 pub(crate) fn item(connection: &Connection, user: &str, id: i64) -> Result<Item, BoxError> {
-    let select = format!("SELECT {ITEM} FROM items WHERE {ON_VISIBLE} AND id = ?2");
+    let select = format!("SELECT {ITEM_COLUMNS} FROM items WHERE {ON_VISIBLE} AND id = ?2");
     let mut select = connection.prepare_cached(&select)?;
     found(select.query_row((user, id), Item::read).optional()?)
 }
@@ -585,22 +558,11 @@ pub(crate) fn suggestions(
     page: PageRequest,
 ) -> Result<Page<Suggestion>, BoxError> {
     check_visible(connection, user, list)?;
-    const SUGGESTED: &str = "
-        WITH named AS (
-            SELECT *, row_number() OVER (PARTITION BY name_key ORDER BY id DESC) AS number,
-                count(*) OVER (PARTITION BY name_key) AS times
-            FROM items
-            WHERE list_id = ?1 AND deleted_at IS NULL AND instr(name_key, ?2) > 0
-                AND name_key NOT IN (
-                    SELECT name_key FROM items
-                    WHERE list_id = ?1 AND deleted_at IS NULL AND checked_at IS NULL
-                )
-        )";
     let text = name_key(text);
-    let total = format!("{SUGGESTED} SELECT count(*) FROM named WHERE number = 1");
+    let total = format!("{SUGGESTIONS_SQL} SELECT count(*) FROM named WHERE number = 1");
     let total = connection.query_row(&total, (list, &text), |row| row.get(0))?;
     let mut select = connection.prepare_cached(&format!(
-        "{SUGGESTED} SELECT id, name, amount, unit, category_id, photo_id FROM named WHERE number = 1
+        "{SUGGESTIONS_SQL} SELECT id, name, amount, unit, category_id, photo_id FROM named WHERE number = 1
          ORDER BY times DESC, created_at DESC, id LIMIT ?3 OFFSET ?4"
     ))?;
     let read = |row: &Row| {
@@ -709,12 +671,7 @@ pub(crate) fn delete_unused_photos(
     keep_for: i64,
     now: i64,
 ) -> Result<Vec<String>, BoxError> {
-    // This only runs from time to time, so a photo can be a bit older than that.
-    const UPDATE: &str = "
-        UPDATE photos SET unused_since = CASE
-            WHEN id IN (SELECT photo_id FROM items WHERE photo_id IS NOT NULL AND deleted_at IS NULL)
-            THEN NULL ELSE coalesce(unused_since, ?1) END";
-    connection.execute(UPDATE, [now])?;
+    connection.execute(UNUSED_PHOTOS_SQL, [now])?;
     let delete = "DELETE FROM photos WHERE unused_since <= ?1 RETURNING object";
     let mut delete = connection.prepare(delete)?;
     let objects = delete.query_map([now - keep_for], |row| row.get(0))?;

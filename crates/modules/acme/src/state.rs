@@ -13,15 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::Wanted;
 use crate::authority::Proofs;
-
-/// The entries of the list `state`.
-const CERTIFICATE: &str = "certificate";
-const ACCOUNT: &str = "account";
-const ORDER: &str = "order";
-
-/// Let's Encrypt allows 5 failures per hour.
-const FIRST_DELAY: u64 = 5 * 60;
-const MAX_DELAY: u64 = 12 * 60 * 60;
+use crate::constants::{ACCOUNT, CERTIFICATE, FIRST_DELAY, MAX_DELAY, ORDER, RESERVED};
 
 /// Never shown or logged, because it has the private key.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,7 +111,6 @@ impl State {
         };
         let text =
             |order: Order| serde_json::to_string(&order).expect("it only has texts and numbers");
-        const RESERVED: &str = "another node was faster";
         let change = |stored: &str| {
             // What is damaged is of no use anymore.
             let stored = serde_json::from_str::<Order>(stored).ok();

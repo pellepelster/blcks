@@ -2,12 +2,7 @@
 
 use blcks_module::{ModuleId, ModuleType};
 
-/// Everything that is replicated for modules. The API must not show these keys, because the values can be
-/// secret.
-pub const PREFIX: &str = "modules/";
-
-/// Where older versions stored all settings of a module. Can still have secrets.
-pub const OLD_SETTINGS_PREFIX: &str = "settings/";
+pub use crate::constants::{OLD_SETTINGS_PREFIX, PREFIX};
 
 /// Whether the replicated value of this key belongs to a module.
 pub fn is_of_a_module(key: &str) -> bool {

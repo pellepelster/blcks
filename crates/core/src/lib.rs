@@ -1,5 +1,6 @@
 //! What the parts of a node have in common.
 
+mod constants;
 mod progress;
 mod registry;
 pub mod storage;

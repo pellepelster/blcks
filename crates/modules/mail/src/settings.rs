@@ -5,6 +5,7 @@ use blcks_problem::Problem;
 use blcks_settings::{Choice, Setting, SettingType, Settings};
 use zeroize::Zeroizing;
 
+use crate::constants::{NONE, STARTTLS, TLS};
 use crate::smtp::{Encryption, Mailer, SmtpOptions};
 use crate::texts;
 
@@ -73,10 +74,6 @@ pub(crate) static SETTINGS: ModuleSettings = ModuleSettings {
     description: "Send emails with a mail server, e.g. the codes to log in.",
     settings: &[&HOST, &PORT, &ENCRYPTION, &USERNAME, &PASSWORD, &FROM],
 };
-
-const STARTTLS: &str = "starttls";
-const TLS: &str = "tls";
-const NONE: &str = "none";
 
 const fn text(max_length: usize) -> SettingType {
     SettingType::Text {

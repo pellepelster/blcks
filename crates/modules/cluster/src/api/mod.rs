@@ -1,43 +1,25 @@
 //! The endpoints of the cluster, and the errors of all endpoints that change the replicated data.
 
-mod key_value;
+pub(crate) mod key_value;
 mod model;
 
 use std::sync::Arc;
 
 use aide::transform::TransformOperation;
 use axum::Json;
-use axum::extract::Path;
-use axum::http::{Method, StatusCode};
+use axum::http::StatusCode;
+use blcks_endpoint::Failure;
 use blcks_endpoint::openapi::error;
-use blcks_endpoint::{Endpoint, Failure, Permission};
-use blcks_raft::{KeyValueStore, Node, WriteError};
+use blcks_raft::{Node, WriteError};
 
 use self::model::ClusterStatusResponse;
 use crate::texts;
 
-pub(crate) fn endpoints(node: &Arc<Node>) -> Vec<Endpoint> {
-    use Permission::{DataRead, DataWrite, HealthRead};
-    use key_value::{delete, describe_delete, describe_read, describe_write, read, write};
-    const KEY: &str = "/kv/{key}";
-    let status = {
-        let node = node.clone();
-        async move || Json(ClusterStatusResponse::from(node.status()))
-    };
-    let first = KeyValueStore::new(node.clone());
-    let (second, third) = (first.clone(), first.clone());
-    let read = move |Path(key)| read(first, key);
-    let write = move |Path(key), value: String| write(second, key, value);
-    let delete = move |Path(key)| delete(third, key);
-    vec![
-        Endpoint::new(Method::GET, "/status", HealthRead, status, describe_status),
-        Endpoint::new(Method::GET, KEY, DataRead, read, describe_read),
-        Endpoint::new(Method::PUT, KEY, DataWrite, write, describe_write),
-        Endpoint::new(Method::DELETE, KEY, DataWrite, delete, describe_delete),
-    ]
+pub(crate) async fn status(node: Arc<Node>) -> Json<ClusterStatusResponse> {
+    Json(node.status().into())
 }
 
-fn describe_status(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(crate) fn describe_status(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     operation.summary("The cluster as this node sees it, without asking others")
 }
 

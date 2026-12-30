@@ -9,16 +9,7 @@ use reqwest::redirect::Policy;
 use reqwest::{Client as HttpClient, RequestBuilder, Response, StatusCode, Url};
 use serde_json::{Value, json};
 
-const URL: &str = "https://openrouter.ai/api/v1";
-
-/// About 16,000 characters, more than the text of a page. Limits what a request can cost.
-const MAX_COMPLETION_TOKENS: u32 = 4096;
-
-/// Far more than an answer of this many tokens needs.
-const MAX_ANSWER_SIZE: usize = 1024 * 1024;
-
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-const KEY_TIMEOUT: Duration = Duration::from_secs(10);
+use crate::constants::{CONNECT_TIMEOUT, KEY_TIMEOUT, MAX_ANSWER_SIZE, MAX_COMPLETION_TOKENS, URL};
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum OpenRouterError {

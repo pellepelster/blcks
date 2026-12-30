@@ -1,6 +1,8 @@
 //! Allows to log in with the admin token of the config file, which allows everything. It is a bearer
 //! token itself, so it can also be used without a login.
 
+mod constants;
+
 use std::net::IpAddr;
 
 use async_trait::async_trait;
@@ -13,9 +15,7 @@ use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
 use schemars::{Schema, SchemaGenerator};
 use subtle::ConstantTimeEq;
 
-const TYPE: ModuleType = ModuleType::new("admin-token");
-
-const TOKEN: &str = "token";
+use self::constants::{TOKEN, TYPE};
 
 pub struct AdminTokenAuthenticationModule {
     admin_token: Secret,

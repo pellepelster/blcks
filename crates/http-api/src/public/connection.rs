@@ -4,7 +4,6 @@ use std::convert::Infallible;
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};
-use std::time::Duration;
 
 use axum::body::{Body, BodyDataStream};
 use axum::http::Request;
@@ -17,10 +16,7 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::time::{Sleep, sleep, timeout};
 
-/// For the headers of a request, also how long a connection can be open without one.
-const HEADER_TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 30 });
-/// How long nothing of the content of a request arrives, or nothing of an answer is taken.
-const STALLED: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 30 });
+use crate::constants::{HEADER_TIMEOUT, STALLED};
 
 pub(super) async fn serve<F>(
     stream: impl AsyncRead + AsyncWrite + Unpin,
@@ -119,6 +115,8 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Impatient<S> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use axum::body::to_bytes;
     use axum::response::IntoResponse;
     use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};

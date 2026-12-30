@@ -4,9 +4,11 @@
 // Tests read what the kernel knows about the memory of a key, which is not data of a node (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+mod constants;
 pub mod envelope;
 mod key;
 mod secret;
 
-pub use self::key::{KEY, Key};
+pub use self::constants::KEY;
+pub use self::key::Key;
 pub use self::secret::{Secret, WeakSecret};

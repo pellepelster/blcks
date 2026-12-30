@@ -1,8 +1,6 @@
 //! Codes that logged-in users show to one of their apps, which gets its own session for it (SECURITY-1). They
 //! work on all nodes, but only once.
 
-use std::time::Duration;
-
 use base64ct::{Base64UrlUnpadded, Encoding};
 use blcks_encryption::envelope::{cipher, open_sealed, seal};
 use blcks_encryption::{KEY, Key};
@@ -11,11 +9,7 @@ use blcks_module_cluster::{RaftClusterModule, TemporaryData, UserDataStore};
 use blcks_module_session_authority::SessionAuthorityModule;
 use zeroize::Zeroizing;
 
-/// Short, because everybody who sees a code can use it.
-pub(crate) const CODE_DURATION: Duration = Duration::from_secs(2 * 60);
-
-/// The name of the list (DATA-5).
-const APP_CODES: &str = "app-codes";
+use crate::constants::{APP_CODES, CODE_DURATION};
 
 /// Each user has at most one, so a new code replaces the last one. A code has the id of the user and a random
 /// key. The token of the session that created it is stored, but encrypted with this key. So nobody can use it

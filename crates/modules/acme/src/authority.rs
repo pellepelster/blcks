@@ -1,7 +1,6 @@
 //! Talks to the server that issues the certificates.
 
 use std::path::Path;
-use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_module::BoxError;
@@ -9,7 +8,7 @@ use hyper_util::client::legacy::Client;
 use hyper_util::rt::TokioExecutor;
 use instant_acme::{
     Account, AccountCredentials, AuthorizationStatus, CertificateIdentifier, ChallengeType, Error,
-    HttpClient, Identifier, LetsEncrypt, NewAccount, NewOrder, Order, OrderStatus, RetryPolicy,
+    HttpClient, Identifier, LetsEncrypt, NewAccount, NewOrder, Order, OrderStatus,
 };
 use rustls::pki_types::CertificateDer;
 use rustls::pki_types::pem::PemObject;
@@ -17,13 +16,7 @@ use rustls::{ClientConfig, RootCertStore};
 use tokio::time::sleep;
 
 use crate::Wanted;
-
-/// So that all nodes know a proof before the server asks for it.
-const REPLICATION_TIME: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 2 });
-const RETRIES: RetryPolicy = RetryPolicy::new()
-    .initial_delay(Duration::from_secs(1))
-    .backoff(1.5)
-    .timeout(Duration::from_secs(120));
+use crate::constants::{REPLICATION_TIME, RETRIES};
 
 /// Lets the nodes answer the server when it checks who the domain belongs to.
 #[async_trait]

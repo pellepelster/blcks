@@ -6,7 +6,7 @@ use std::time::SystemTime;
 use blcks_encryption::envelope::invalid_data;
 use serde::{Deserialize, Serialize};
 
-const FORMAT: u32 = 1;
+use crate::constants::FORMAT;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct StoredMetadata {

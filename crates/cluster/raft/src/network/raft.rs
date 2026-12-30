@@ -12,12 +12,9 @@ use openraft::{OptionalSend, RaftNetworkFactory, RaftNetworkV2};
 use tokio::time::timeout;
 
 use super::{Peers, Request, Response};
+use crate::constants::ENTRIES_TIMEOUT;
 use crate::key_value::Payload;
 use crate::model::{Member, RaftId, TypeConfig};
-
-/// Openraft only allows the time between two heartbeats, which is not enough for large entries. They
-/// would be sent again and again. If the connection is lost, it ends earlier.
-const ENTRIES_TIMEOUT: Duration = Duration::from_secs(60);
 
 type RpcError = RPCError<TypeConfig>;
 

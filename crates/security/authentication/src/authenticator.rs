@@ -9,18 +9,9 @@ use blcks_base::client_of;
 use blcks_endpoint::Principal;
 use blcks_module::{BoxError, is_enabled, module_key, module_path};
 
-use crate::module::{
-    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginProgress, LoginStep,
-};
+use crate::constants::{LOGIN, MAX_CLIENTS, MAX_FAILURES, WINDOW};
+use crate::module::{AuthenticationModule, LoginAnswer, LoginError, LoginProgress, LoginStep};
 use crate::token::Token;
-
-/// How many logins of a client can fail within the window, for each way to log in. Counted for each client, so
-/// that nobody can lock out the others.
-const MAX_FAILURES: usize = 10;
-const WINDOW: Duration = Duration::from_secs(60);
-/// So that the memory is limited. More clients are not counted: the limit only slows down attempts, and nobody
-/// can guess what is needed to log in anyway.
-const MAX_CLIENTS: usize = 10_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoginInfo {

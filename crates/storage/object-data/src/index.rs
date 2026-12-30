@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::SystemTime;
 
-use blcks_database_sqlite::{EncryptedDatabase, Migration, migration};
+use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::BoxError;
 use serde::{Deserialize, Serialize};
@@ -14,10 +14,7 @@ use uuid::Uuid;
 
 use super::metadata::StoredMetadata;
 use super::{ObjectKey, ObjectList, ObjectMetadata};
-
-/// A new one is also needed if the format of an entry changes. It can just delete all entries, because
-/// missing ones are added again. An index that can not be migrated is generated again too.
-const MIGRATIONS: &[Migration] = &[migration!("V1__create_objects")];
+use crate::constants::MIGRATIONS;
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct IndexEntry {

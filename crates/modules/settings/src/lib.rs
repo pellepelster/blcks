@@ -4,6 +4,7 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod constants;
 mod module;
 mod store;
 #[cfg(test)]
@@ -20,11 +21,9 @@ use blcks_module_cluster::keys::key_of;
 use blcks_raft::KeyValueStore;
 use schemars::{Schema, SchemaGenerator};
 
+use self::constants::TYPE;
 pub use self::module::{ModuleSettingsStore, SaveError};
 pub use self::users::UserSettingsStore;
-
-/// `settings` is already a part of the paths of the API (MODULE-5).
-const TYPE: ModuleType = ModuleType::new("module-settings");
 
 /// Has the only store for the settings of each module, by the key of the module.
 pub struct SettingsModule {

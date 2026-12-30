@@ -10,7 +10,8 @@ use openraft::{EntryPayload, OptionalSend, RaftSnapshotBuilder, Snapshot, Stored
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
-use super::{LAST_APPLIED, LAST_MEMBERSHIP, SNAPSHOT, Storage, get_meta, set_meta};
+use super::{Storage, get_meta, set_meta};
+use crate::constants::{LAST_APPLIED, LAST_MEMBERSHIP, SNAPSHOT};
 use crate::key_value::Payload;
 use crate::key_value::state;
 use crate::model::TypeConfig;

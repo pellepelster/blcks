@@ -5,6 +5,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod api;
+mod constants;
 #[cfg(test)]
 mod tests;
 pub mod texts;
@@ -13,8 +14,11 @@ use std::io;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use axum::Json;
+use axum::extract::Path;
+use axum::http::Method;
 use blcks_authentication::{KnownUser, UserDirectory, account_id, parse_address};
-use blcks_endpoint::Endpoint;
+use blcks_endpoint::{Endpoint, Permission};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType};
 use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule, UserDataCleaner};
 use blcks_problem::Problem;
@@ -26,14 +30,10 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
-const TYPE: ModuleType = ModuleType::new("users");
-const ACCOUNTS: &str = "accounts";
-
-/// So that the list needs no pages, and the replicated data stays small. Slightly more are possible if some
-/// are added at the same time.
-pub const MAX_USERS: usize = 1000;
-/// In characters.
-const MAX_NAME_LENGTH: usize = 64;
+pub use self::constants::MAX_USERS;
+use self::constants::{
+    ACCOUNT_PATH, ACCOUNTS, ACCOUNTS_PATH, MAX_NAME_LENGTH, SESSIONS, SIGN_OUT_PATH, TYPE,
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct User {
@@ -57,9 +57,6 @@ struct StoredUser {
     #[serde(default)]
     sessions: String,
 }
-
-/// The name of the field in `StoredUser`.
-const SESSIONS: &str = "sessions";
 
 /// The messages never contain an address.
 #[derive(Debug, thiserror::Error)]
@@ -256,6 +253,30 @@ impl Module for UsersModule {
     }
 
     fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
-        api::endpoints(&self)
+        use Permission::{UsersRead, UsersWrite};
+        use api::{describe_add, describe_delete, describe_list, describe_sign_out};
+        let (first, second, third) = (self.clone(), self.clone(), self.clone());
+        let list = move || api::list(first);
+        let add = move |Json(user)| api::add(second, user);
+        let delete = move |Path(id)| api::delete(third, id);
+        let sign_out = move |Path(id)| api::sign_out(self, id);
+        vec![
+            Endpoint::new(Method::GET, ACCOUNTS_PATH, UsersRead, list, describe_list),
+            Endpoint::new(Method::POST, ACCOUNTS_PATH, UsersWrite, add, describe_add),
+            Endpoint::new(
+                Method::DELETE,
+                ACCOUNT_PATH,
+                UsersWrite,
+                delete,
+                describe_delete,
+            ),
+            Endpoint::new(
+                Method::POST,
+                SIGN_OUT_PATH,
+                UsersWrite,
+                sign_out,
+                describe_sign_out,
+            ),
+        ]
     }
 }

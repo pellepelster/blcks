@@ -12,6 +12,8 @@ use rusqlite::{Row, Transaction};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::constants::HISTORY;
+
 /// Must never change once it was released, not even a comment, because it is not applied again.
 #[derive(Clone, Copy)]
 pub struct Migration<'a> {
@@ -63,9 +65,6 @@ pub(crate) fn apply(transaction: &Transaction, migrations: &[Migration]) -> Resu
         _ => format!("could not update the tables of the database: {error}").into(),
     })
 }
-
-/// The table of refinery.
-const HISTORY: &str = "refinery_schema_history";
 
 fn incompatible() -> BoxError {
     "the database was created by an incompatible version".into()

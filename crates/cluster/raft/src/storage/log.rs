@@ -9,7 +9,8 @@ use openraft::alias::{EntryOf, LogIdOf, VoteOf};
 use openraft::storage::{IOFlushed, RaftLogStorage};
 use openraft::{LogState, OptionalSend, RaftLogReader};
 
-use super::{LAST_PURGED, Storage, VOTE, get_meta, set_meta};
+use super::{Storage, get_meta, set_meta};
+use crate::constants::{LAST_PURGED, MAX_ENTRIES_SIZE, VOTE};
 use crate::model::TypeConfig;
 
 /// SQLite only knows signed numbers.
@@ -32,10 +33,6 @@ fn limits(range: &impl RangeBounds<u64>) -> (i64, i64) {
     };
     (clamp(first), clamp(last))
 }
-
-/// Entries that are read, and sent to another node, at once. So slow connections are not blocked for
-/// long. A single entry can be larger.
-const MAX_ENTRIES_SIZE: usize = 1024 * 1024;
 
 impl Storage {
     /// Ends before the first entry with which all would be larger, but there is at least one.

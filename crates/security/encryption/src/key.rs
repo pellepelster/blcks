@@ -11,7 +11,7 @@ use rustix::param::page_size;
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
 
-pub const KEY: usize = 32;
+use crate::constants::KEY;
 
 /// Erased when it is dropped, and never written to swap. There is only one copy of it, use an `Arc`
 /// to share it.

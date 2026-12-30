@@ -1,15 +1,16 @@
 //! Signs the tokens of all sessions, for all logins of this node that start sessions.
 
 mod authority;
+mod constants;
 
 use async_trait::async_trait;
 use blcks_module::{Health, HealthStatus, Module, ModuleType};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 
-pub use self::authority::{EndedSessions, SESSION_DURATION, Session, SessionAuthority};
-
-const TYPE: ModuleType = ModuleType::new("session-authority");
+pub use self::authority::{EndedSessions, Session, SessionAuthority};
+pub use self::constants::SESSION_DURATION;
+use self::constants::TYPE;
 
 /// Shows which key this node signs with. The logins sign with the authority itself.
 pub struct SessionAuthorityModule(SessionAuthority);

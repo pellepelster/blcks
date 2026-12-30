@@ -9,18 +9,11 @@ use image::imageops::FilterType;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, Rgb, RgbImage};
 
+use crate::constants::{
+    JPEG_QUALITY, MAX_DECODED, MAX_GIF_FRAMES, MAX_IMAGE_SIZE, MAX_JPEG_SCANS, PNG_KEPT, PNG_START,
+    WEBP_EXIF, WEBP_KEPT, WEBP_START, WEBP_XMP,
+};
 use crate::texts::{self, Text};
-
-/// Pixels of the longer side.
-pub(crate) const MAX_IMAGE_SIZE: u32 = 2048;
-/// A camera makes at most some ten. Each one is a pass over the whole image.
-const MAX_JPEG_SCANS: usize = 100;
-const MAX_GIF_FRAMES: usize = 1000;
-/// Enough for the largest image with 16 bits for each color.
-const MAX_DECODED: u64 = 64 * 1024 * 1024;
-const JPEG_QUALITY: u8 = 80;
-
-pub(crate) const JPEG: &str = "image/jpeg";
 
 /// The type is found by the first bytes, never by what the client tells.
 fn format(content: &[u8]) -> Option<ImageFormat> {
@@ -263,14 +256,8 @@ fn jpeg(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<
 
 /// A damaged file is kept up to where it is damaged. `None` if not even the start is there.
 fn png(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<()> {
-    const START: usize = 8;
-    /// The image, its colors and its frames.
-    const KEPT: [&[u8; 4]; 15] = [
-        b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"cHRM", b"gAMA", b"iCCP", b"sRGB", b"sBIT",
-        b"cICP", b"pHYs", b"acTL", b"fcTL", b"fdAT",
-    ];
-    kept.extend(content.get(..START)?);
-    let mut parts = Parts(&content[START..]);
+    kept.extend(content.get(..PNG_START)?);
+    let mut parts = Parts(&content[PNG_START..]);
     while let Some((length, rest)) = parts.0.split_first_chunk() {
         let start = parts.0;
         // It ends within the start of a part.
@@ -279,7 +266,7 @@ fn png(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<(
         };
         let length = u32::from_be_bytes(*length) as usize;
         parts.take(length.saturating_add(12));
-        if KEPT.contains(&kind) {
+        if PNG_KEPT.contains(&kind) {
             kept.extend(parts.since(start));
         }
         if kind == b"IHDR"
@@ -298,17 +285,10 @@ fn png(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<(
 }
 
 fn webp(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<()> {
-    const START: usize = 12;
-    const EXIF: u8 = 0x08;
-    const XMP: u8 = 0x04;
-    /// The image, its colors and its frames.
-    const KEPT: [&[u8; 4]; 7] = [
-        b"VP8X", b"VP8 ", b"VP8L", b"ALPH", b"ANIM", b"ANMF", b"ICCP",
-    ];
-    kept.extend(content.get(..START)?);
+    kept.extend(content.get(..WEBP_START)?);
     let length = u32::from_le_bytes(*content[4..].first_chunk()?) as usize;
     let end = length.saturating_add(8).min(content.len());
-    let mut parts = Parts(content.get(START..end)?);
+    let mut parts = Parts(content.get(WEBP_START..end)?);
     let exif = exif(orientation);
     let mut has_flags = false;
     while let Some((kind, rest)) = parts.0.split_first_chunk() {
@@ -319,7 +299,7 @@ fn webp(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<
         };
         let length = u32::from_le_bytes(*length) as usize;
         parts.take(length.checked_next_multiple_of(2)?.saturating_add(8));
-        if !KEPT.contains(&kind) {
+        if !WEBP_KEPT.contains(&kind) {
             continue;
         }
         let flags = kept.len() + 8;
@@ -328,9 +308,9 @@ fn webp(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<
             && let Some(flags) = kept.get_mut(flags)
         {
             has_flags = true;
-            *flags &= !(EXIF | XMP);
+            *flags &= !(WEBP_EXIF | WEBP_XMP);
             if exif.is_some() {
-                *flags |= EXIF;
+                *flags |= WEBP_EXIF;
             }
         }
     }

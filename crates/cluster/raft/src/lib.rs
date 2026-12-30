@@ -3,6 +3,7 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod constants;
 mod health;
 mod key_value;
 mod model;

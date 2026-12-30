@@ -13,7 +13,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
-use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::http::{Method, StatusCode, header};
 use axum::http::{Request, Uri};
 use axum::response::{IntoResponse, Redirect, Response};
 use blcks_base::ConnectionLimit;
@@ -28,19 +28,10 @@ use tokio::time::{sleep, timeout};
 use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt;
 
-/// So that enough files are left for everything else.
-const MAX_HTTPS: usize = 512;
-/// Several users can be behind the same router, and each browser opens some connections.
-const MAX_HTTPS_PER_CLIENT: usize = 64;
-const MAX_HTTP: usize = 128;
-const MAX_HTTP_PER_CLIENT: usize = 16;
-const TLS_TIMEOUT: Duration = Duration::from_secs(10);
-/// How long to wait before a port that is not free is tried again.
-const RETRY: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 10 });
-/// Tells browsers to only use HTTPS for the next 180 days.
-const ONLY_HTTPS: HeaderValue = HeaderValue::from_static("max-age=15552000");
-const PROOFS: &str = "/.well-known/acme-challenge/";
-const HTTPS_PORT: u16 = 443;
+use crate::constants::{
+    HTTPS_PORT, MAX_HTTP, MAX_HTTP_PER_CLIENT, MAX_HTTPS, MAX_HTTPS_PER_CLIENT, ONLY_HTTPS, PROOFS,
+    RETRY, TLS_TIMEOUT,
+};
 
 type Work<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 

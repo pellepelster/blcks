@@ -21,11 +21,9 @@ use blcks_endpoint::{
 use blcks_module::{Module, is_enabled};
 
 use crate::ApiState;
+use crate::constants::{MAX_LOGIN_SIZE, TOKEN_SCHEME};
 use crate::endpoints::Endpoints;
 use crate::texts;
-
-/// Everybody can send answers to a login, so they are smaller than what is usually allowed.
-const MAX_LOGIN_SIZE: usize = 16 * 1024;
 
 /// An endpoint that needs a token.
 #[derive(Clone)]
@@ -175,11 +173,10 @@ pub(crate) fn token_of(headers: &HeaderMap) -> Option<&[u8]> {
 }
 
 fn token_in(header: &HeaderValue) -> Option<&[u8]> {
-    const SCHEME: &[u8] = b"Bearer ";
     let value = header.as_bytes();
-    let (scheme, token) = value.split_at_checked(SCHEME.len())?;
+    let (scheme, token) = value.split_at_checked(TOKEN_SCHEME.len())?;
     // Upper and lower case are the same (RFC 9110).
-    scheme.eq_ignore_ascii_case(SCHEME).then_some(token)
+    scheme.eq_ignore_ascii_case(TOKEN_SCHEME).then_some(token)
 }
 
 fn unauthorized() -> Response {

@@ -7,7 +7,6 @@ mod membership;
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use blcks_core::NodeHealth;
 use blcks_module::BoxError;
@@ -21,13 +20,12 @@ use uuid::Uuid;
 pub use self::changes::WriteError;
 #[cfg(test)]
 pub(crate) use self::membership::DuplicateNodeId;
-use crate::health::{REFRESH_INTERVAL, StatusService};
+use crate::constants::REFRESH_INTERVAL;
+use crate::health::StatusService;
 use crate::model::{Member, PeerAddress, RaftId, TypeConfig};
 use crate::network::transport::PreSharedKey;
 use crate::network::{Peers, RaftState};
 use crate::storage::Storage;
-
-pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The cluster as a node sees it.
 pub struct ClusterStatus {

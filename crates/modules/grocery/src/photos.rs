@@ -14,27 +14,14 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use uuid::Uuid;
 
-use crate::images::{self, JPEG};
+use crate::constants::{
+    CONTENT_PART, JPEG, MAX_PHOTO_SIZE, MAX_WAITING, MIN_FREE_SPACE_FOR_PHOTOS, NO_COPY,
+    PHOTO_DIRECTORY, PHOTO_PAGE, SIZES,
+};
+use crate::images::{self};
 use crate::store::StoredPhoto;
 use crate::texts::{self, Text};
 use crate::{GroceryError, GroceryModule};
-
-/// Contains the photos, next to the database.
-const DIRECTORY: &str = "photos";
-
-/// In bytes.
-pub const MAX_PHOTO_SIZE: u64 = 10 * 1024 * 1024;
-/// The longer side of the small copies in pixels.
-const SIZES: [u32; 4] = [128, 256, THUMBNAIL_SIZE, 1024];
-pub const THUMBNAIL_SIZE: u32 = 480;
-/// So that the lists can still be changed when there are too many photos.
-const MIN_FREE_SPACE: u64 = 256 * 1024 * 1024;
-/// Copies that are made or waited for at the same time.
-const MAX_WAITING: usize = 8;
-
-const CONTENT: &str = "content";
-/// Exists if no copies can be made, so that it is not tried again.
-const NO_COPY: &str = "no-copy";
 
 pub(crate) type Content = <FilesystemObjectStorage as ObjectStorage>::Content;
 
@@ -66,12 +53,12 @@ impl Photos {
         directory: &ControllerDataDirectory,
         keys: &[StorageKey],
     ) -> Result<Self, BoxError> {
-        let path = directory.objects(GroceryModule::TYPE, ModuleId::DEFAULT, DIRECTORY);
+        let path = directory.objects(GroceryModule::TYPE, ModuleId::DEFAULT, PHOTO_DIRECTORY);
         let processors = available_parallelism().map_or(1, usize::from);
         Ok(Self {
             objects: FilesystemObjectStorage::open_with(&path, keys)?,
             directory: DataDirectory::open(&path)?,
-            min_free_space: MIN_FREE_SPACE,
+            min_free_space: MIN_FREE_SPACE_FOR_PHOTOS,
             uploads: Arc::default(),
             readers: Arc::new(Semaphore::new(processors)),
             waiting: Arc::new(Semaphore::new(MAX_WAITING)),
@@ -94,7 +81,7 @@ impl Photos {
         let content = content.take(MAX_PHOTO_SIZE + 1);
         let stored = self
             .objects
-            .put_object(&key(&object, CONTENT), content)
+            .put_object(&key(&object, CONTENT_PART), content)
             .await;
         let size = match stored {
             Ok(stored) => stored.size,
@@ -147,7 +134,7 @@ impl Photos {
                 false => GroceryError::Invalid(vec![error]),
             })?;
         if !is_same {
-            let key = key(object, CONTENT);
+            let key = key(object, CONTENT_PART);
             let replaced = self.objects.put_object(&key, kept.as_slice());
             replaced.await.map_err(not_stored)?;
         }
@@ -167,7 +154,8 @@ impl Photos {
     /// The whole photo, which is not large.
     pub(crate) async fn read(&self, object: &str) -> Result<Option<Vec<u8>>, GroceryError> {
         let read = async {
-            let Some(mut stored) = self.objects.get_object(&key(object, CONTENT)).await? else {
+            let Some(mut stored) = self.objects.get_object(&key(object, CONTENT_PART)).await?
+            else {
                 return Ok(None);
             };
             let mut content = Vec::new();
@@ -201,7 +189,7 @@ impl Photos {
         let object = &photo.object;
         let size = size.and_then(|asked| SIZES.into_iter().find(|size| *size >= asked));
         let Some(size) = size else {
-            let content = self.get(object, CONTENT, &photo.content_type).await?;
+            let content = self.get(object, CONTENT_PART, &photo.content_type).await?;
             return content.ok_or(GroceryError::NotFound);
         };
         let part = size.to_string();
@@ -248,7 +236,7 @@ impl Photos {
     /// Also deletes the copies.
     pub(crate) async fn delete(&self, object: &str) -> Result<(), GroceryError> {
         let mut parts: Vec<_> = SIZES.iter().map(u32::to_string).collect();
-        parts.extend([NO_COPY.to_string(), CONTENT.to_string()]);
+        parts.extend([NO_COPY.to_string(), CONTENT_PART.to_string()]);
         for part in parts {
             let deleted = self.objects.delete_object(&key(object, &part)).await;
             deleted.map_err(GroceryError::Failed)?;
@@ -263,10 +251,12 @@ impl Photos {
         known: impl Fn(&str) -> bool,
         before: i64,
     ) -> io::Result<()> {
-        const PAGE: usize = if cfg!(test) { 2 } else { 1000 };
         let mut last: Option<ObjectKey> = None;
         loop {
-            let page = self.objects.list_objects("", last.as_ref(), PAGE).await?;
+            let page = self
+                .objects
+                .list_objects("", last.as_ref(), PHOTO_PAGE)
+                .await?;
             for stored in &page.objects {
                 let modified = stored.last_modified.duration_since(UNIX_EPOCH);
                 let modified = modified.map_or(0, |modified| modified.as_millis() as i64);

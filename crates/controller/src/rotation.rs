@@ -13,6 +13,8 @@ use blcks_module_grocery::GroceryStorage;
 use blcks_object_data::{RotationError, RotationReport};
 use blcks_raft::Storage;
 
+use crate::constants::NEXT_STEP;
+
 /// Opens the state of the node. Fails if the rotation of the secret was interrupted, because then the
 /// files need different secrets.
 pub(crate) fn open_storage(
@@ -75,19 +77,17 @@ pub(crate) fn explain(
     directory: &Path,
     result: Result<RotationReport, BoxError>,
 ) -> (bool, String) {
-    const NEXT: &str = "use the value of `new_cluster_secret` for `cluster_secret` in the config file now, \
-                        and remove `new_cluster_secret`";
     match result {
         Ok(RotationReport { changed, unchanged }) => {
             let done =
                 format!("ok, {changed} objects changed, {unchanged} already used the new secret");
-            (true, format!("{done}\n{NEXT}"))
+            (true, format!("{done}\n{NEXT_STEP}"))
         }
         Err(error) => {
             let mut text = format!("not ok, {}: {error}", directory.display());
             // Otherwise the node would be started with the old secret, or this again and again.
             if let Some(RotationError::Damaged(_)) = error.downcast_ref() {
-                text = format!("{text}\neverything else uses the new secret: {NEXT}");
+                text = format!("{text}\neverything else uses the new secret: {NEXT_STEP}");
             }
             (false, text)
         }

@@ -18,11 +18,9 @@ use blcks_endpoint::{Endpoint, Permission, Principal, Role, language_of};
 use blcks_module::{BoxError, Module, module_key, module_path};
 use blcks_module_settings::SettingsModule;
 
+use crate::constants::{ADMIN, APP_CODE_PATH, SESSION_PATH, SETTINGS_PATH};
 use crate::gate::{LoginEndpoint, ProtectedEndpoint};
 use crate::openapi;
-
-/// The part of a path that only administrators can use.
-const ADMIN: &str = "admin";
 
 #[derive(Clone, Default)]
 pub(crate) struct Endpoints {
@@ -118,11 +116,10 @@ impl Endpoints {
             settings::list_own,
             settings::describe_list_own,
         );
-        const SESSION: &str = "/session";
         let (own, describe) = (Permission::OwnSession, session::describe_read);
-        let session = Endpoint::new(Method::GET, SESSION, own, session::read, describe);
+        let session = Endpoint::new(Method::GET, SESSION_PATH, own, session::read, describe);
         let describe = session::describe_end;
-        let end_session = Endpoint::new(Method::DELETE, SESSION, own, session::end, describe);
+        let end_session = Endpoint::new(Method::DELETE, SESSION_PATH, own, session::end, describe);
         let start_app = Endpoint::new(
             Method::POST,
             "/session/app",
@@ -130,17 +127,16 @@ impl Endpoints {
             session::start_app,
             session::describe_start_app,
         );
-        const APP_CODE: &str = "/session/app/code";
         let create_app_code = Endpoint::new(
             Method::POST,
-            APP_CODE,
+            APP_CODE_PATH,
             own,
             session::create_app_code,
             session::describe_create_app_code,
         );
         let app_code_status = Endpoint::new(
             Method::GET,
-            APP_CODE,
+            APP_CODE_PATH,
             own,
             session::app_code_status,
             session::describe_app_code_status,
@@ -190,7 +186,6 @@ impl Endpoints {
     fn of_admin_settings(all: &SettingsModule, module: &Arc<dyn Module>) -> Self {
         use Permission::{SettingsRead, SettingsWrite};
         use settings::{describe_read, describe_write};
-        const PATH: &str = "/settings";
         let (module_type, id) = (module.module_type(), module.id());
         let store = all.of(module_type, id, module.enabled_setting());
         let first = (store.clone(), module.clone());
@@ -201,8 +196,22 @@ impl Endpoints {
         };
         Self {
             protected: vec![
-                Endpoint::new(Method::GET, PATH, SettingsRead, read, describe_read).into(),
-                Endpoint::new(Method::PUT, PATH, SettingsWrite, write, describe_write).into(),
+                Endpoint::new(
+                    Method::GET,
+                    SETTINGS_PATH,
+                    SettingsRead,
+                    read,
+                    describe_read,
+                )
+                .into(),
+                Endpoint::new(
+                    Method::PUT,
+                    SETTINGS_PATH,
+                    SettingsWrite,
+                    write,
+                    describe_write,
+                )
+                .into(),
             ],
             public: Vec::new(),
         }
@@ -212,7 +221,6 @@ impl Endpoints {
     fn of_user_settings(all: &SettingsModule, module: &Arc<dyn Module>) -> Self {
         use Permission::OwnSettings;
         use settings::{describe_read_own, describe_write_own, read_own, write_own};
-        const PATH: &str = "/settings";
         let store = all.of_users(module.module_type(), module.id());
         let first = (store, module.clone());
         let second = first.clone();
@@ -222,8 +230,22 @@ impl Endpoints {
         };
         Self {
             protected: vec![
-                Endpoint::new(Method::GET, PATH, OwnSettings, read, describe_read_own).into(),
-                Endpoint::new(Method::PUT, PATH, OwnSettings, write, describe_write_own).into(),
+                Endpoint::new(
+                    Method::GET,
+                    SETTINGS_PATH,
+                    OwnSettings,
+                    read,
+                    describe_read_own,
+                )
+                .into(),
+                Endpoint::new(
+                    Method::PUT,
+                    SETTINGS_PATH,
+                    OwnSettings,
+                    write,
+                    describe_write_own,
+                )
+                .into(),
             ],
             public: Vec::new(),
         }

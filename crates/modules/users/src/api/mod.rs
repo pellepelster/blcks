@@ -6,48 +6,23 @@ use std::sync::Arc;
 
 use aide::transform::TransformOperation;
 use axum::Json;
-use axum::extract::Path;
-use axum::http::{Method, StatusCode};
+use axum::http::StatusCode;
+use blcks_endpoint::Failure;
 use blcks_endpoint::openapi::{empty, error, json_errors, path_parameter, unexpected_error};
-use blcks_endpoint::{Endpoint, Failure, Permission};
 use blcks_module_cluster::{not_changed, not_written};
 use blcks_problem::Problem;
 
 use self::model::{UserRequest, UserResponse};
-use crate::{AddError, MAX_USERS, UsersModule, texts};
-
-pub(crate) fn endpoints(users: &Arc<UsersModule>) -> Vec<Endpoint> {
-    use Permission::{UsersRead, UsersWrite};
-    const SIGN_OUT: &str = "/accounts/{id}/sign-out";
-    const LIST: &str = "/accounts";
-    const ONE: &str = "/accounts/{id}";
-    let (first, second, third) = (users.clone(), users.clone(), users.clone());
-    let fourth = users.clone();
-    let list = move || list(first);
-    let add = move |Json(user)| add(second, user);
-    let delete = move |Path(id)| delete(third, id);
-    let sign_out = move |Path(id)| sign_out(fourth, id);
-    vec![
-        Endpoint::new(Method::GET, LIST, UsersRead, list, describe_list),
-        Endpoint::new(Method::POST, LIST, UsersWrite, add, describe_add),
-        Endpoint::new(Method::DELETE, ONE, UsersWrite, delete, describe_delete),
-        Endpoint::new(
-            Method::POST,
-            SIGN_OUT,
-            UsersWrite,
-            sign_out,
-            describe_sign_out,
-        ),
-    ]
-}
+use crate::constants::MAX_USERS;
+use crate::{AddError, UsersModule, texts};
 
 /// Reads the data of this node, which can lag behind the leader.
-async fn list(users: Arc<UsersModule>) -> Result<Json<Vec<UserResponse>>, Failure> {
+pub(crate) async fn list(users: Arc<UsersModule>) -> Result<Json<Vec<UserResponse>>, Failure> {
     let list = users.list().await.map_err(Failure::unexpected)?;
     Ok(Json(list.into_iter().map(UserResponse::from).collect()))
 }
 
-fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(crate) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let operation = operation
         .summary("All users. The list can be older than the one of other nodes")
         .response_with::<200, Json<Vec<UserResponse>>, _>(|response| {
@@ -56,7 +31,7 @@ fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     unexpected_error(operation)
 }
 
-async fn add(
+pub(crate) async fn add(
     users: Arc<UsersModule>,
     user: UserRequest,
 ) -> Result<(StatusCode, Json<UserResponse>), Failure> {
@@ -65,7 +40,7 @@ async fn add(
     Ok((StatusCode::CREATED, Json(added.into())))
 }
 
-fn describe_add(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(crate) fn describe_add(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let mut operation = operation
         .summary("Adds a user on all nodes")
         .response_with::<201, Json<UserResponse>, _>(|response| {
@@ -80,13 +55,13 @@ fn describe_add(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     not_changed(operation)
 }
 
-async fn delete(users: Arc<UsersModule>, id: String) -> Result<StatusCode, Failure> {
+pub(crate) async fn delete(users: Arc<UsersModule>, id: String) -> Result<StatusCode, Failure> {
     let deleted = users.delete(&id).await;
     deleted.map_err(|error| not_written(&error))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn describe_delete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(crate) fn describe_delete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let summary = "Deletes a user on all nodes. Also succeeds if there is no such user";
     let mut operation = path_parameter(operation.summary(summary), "id", "The ID of the user.");
     operation = empty::<204>(
@@ -98,7 +73,7 @@ fn describe_delete(operation: TransformOperation<'_>) -> TransformOperation<'_> 
     not_changed(operation)
 }
 
-async fn sign_out(users: Arc<UsersModule>, id: String) -> Result<StatusCode, Failure> {
+pub(crate) async fn sign_out(users: Arc<UsersModule>, id: String) -> Result<StatusCode, Failure> {
     match users.sign_out(&id).await {
         Ok(true) => Ok(StatusCode::NO_CONTENT),
         Ok(false) => Err(Failure::new(StatusCode::NOT_FOUND, &texts::UNKNOWN_USER)),
@@ -106,7 +81,7 @@ async fn sign_out(users: Arc<UsersModule>, id: String) -> Result<StatusCode, Fai
     }
 }
 
-fn describe_sign_out(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(crate) fn describe_sign_out(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let summary = "Ends all sessions of a user on all nodes";
     let mut operation = path_parameter(operation.summary(summary), "id", "The ID of the user.");
     operation = empty::<204>(

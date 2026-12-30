@@ -2,13 +2,13 @@
 //! node asks for it, and neither they nor the answers are stored or logged.
 
 mod client;
+mod constants;
 mod parameters;
 #[cfg(test)]
 mod tests;
 mod texts;
 
 use std::sync::Mutex;
-use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
@@ -20,6 +20,7 @@ use serde::Serialize;
 
 use self::client::Client;
 pub use self::client::{OpenRouterError, Question};
+use self::constants::{NO_TEXT, TEXT_PROMPT, TEXT_TIMEOUT, TRANSCRIPTION_TIMEOUT};
 pub use self::parameters::OpenRouterParameters;
 
 static ENABLED: EnabledSetting = EnabledSetting::new(
@@ -61,16 +62,6 @@ const fn model(default: &'static str) -> SettingType {
         secret: false,
     }
 }
-
-const TEXT_TIMEOUT: Duration = Duration::from_secs(60);
-const TRANSCRIPTION_TIMEOUT: Duration = Duration::from_secs(90);
-
-/// Models do not answer with nothing.
-const NO_TEXT: &str = "<no text>";
-const TEXT_PROMPT: &str = "Transcribe all text in this image exactly as written, in its reading order, \
-                           keeping its line breaks. Answer with the transcribed text only, without any \
-                           comment, description or formatting. If the image contains no text, answer \
-                           with <no text>";
 
 pub struct OpenRouterModule {
     settings: Box<dyn SettingsSource>,

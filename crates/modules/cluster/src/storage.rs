@@ -6,10 +6,7 @@ use blcks_encryption::envelope::StorageKey;
 use blcks_module::{BoxError, ControllerDataDirectory, ModuleId};
 use blcks_raft::Storage;
 
-use crate::TYPE;
-
-/// The name of the database.
-const DATABASE: &str = "blcks";
+use crate::constants::{DATABASE, TYPE};
 
 pub fn open(directory: &ControllerDataDirectory, key: &StorageKey) -> Result<Storage, BoxError> {
     open_with(directory, std::slice::from_ref(key))

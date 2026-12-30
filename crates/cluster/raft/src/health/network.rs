@@ -10,11 +10,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::constants::HEALTH_TIMEOUT;
 use crate::model::{Member, PeerAddress, RaftId};
 use crate::network::{Direction, Peer, RaftState, Request, Response};
 use crate::node::Node;
-
-const HEALTH_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

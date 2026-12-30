@@ -3,8 +3,7 @@ use std::fmt;
 
 use zeroize::Zeroizing;
 
-/// Minimum estimated entropy, in bits, a secret must have to be accepted.
-pub(crate) const MIN_ENTROPY_BITS: f64 = 128.0;
+use crate::constants::MIN_ENTROPY_BITS;
 
 /// A secret that passed the entropy check. It is erased when dropped, and its value is never part of the
 /// `Debug` output.

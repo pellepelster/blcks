@@ -9,40 +9,26 @@ use axum::response::{IntoResponse, Redirect, Response};
 use rust_embed::{Embed, EmbeddedFile};
 use uuid::Uuid;
 
+use crate::constants::{APPS, CONSOLE, INDEX, NONCE_PLACEHOLDER};
 use crate::headers::policy_with_style_nonce;
-
-const INDEX: &str = "index.html";
-/// Angular adds the styles of its components to the page while it runs, with the nonce at this place.
-const NONCE_PLACEHOLDER: &str = "CSP_NONCE";
 
 /// Release builds include the files, debug builds read them from disk.
 #[derive(Embed)]
 #[folder = "../../web/console/dist"]
 // Allows to build and test everything else without Node.js.
 #[allow_missing = true]
-struct ConsoleFiles;
+pub(crate) struct ConsoleFiles;
 
 #[derive(Embed)]
 #[folder = "../../web/apps/dist"]
 #[allow_missing = true]
-struct AppsFiles;
+pub(crate) struct AppsFiles;
 
-struct WebApp {
+pub(crate) struct WebApp {
     /// Where it is. The same as the base in its `index.html`.
-    path: &'static str,
-    file: fn(&str) -> Option<EmbeddedFile>,
+    pub(crate) path: &'static str,
+    pub(crate) file: fn(&str) -> Option<EmbeddedFile>,
 }
-
-/// For administrators.
-const CONSOLE: WebApp = WebApp {
-    path: "/console/",
-    file: ConsoleFiles::get,
-};
-/// Where users connect their apps.
-const APPS: WebApp = WebApp {
-    path: "/apps/",
-    file: AppsFiles::get,
-};
 
 /// Whether the binary contains all of them.
 pub(crate) fn are_included() -> bool {

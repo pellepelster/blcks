@@ -4,9 +4,10 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod constants;
+
 use std::io;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_core::storage::run_blocking;
@@ -16,10 +17,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 use tokio::time::sleep;
 
-const TYPE: ModuleType = ModuleType::new("node-data");
-
-/// Not done for each check of the health, because it takes some time if there are many files.
-const COUNT_INTERVAL: Duration = Duration::from_secs(30);
+use self::constants::{COUNT_INTERVAL, TYPE};
 
 // The web app shows the units that the names end with.
 /// Null if it is not known (yet).

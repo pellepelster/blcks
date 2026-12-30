@@ -9,9 +9,8 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use rustls::sign::CertifiedKey;
 use x509_parser::parse_x509_certificate;
 
+use crate::constants::MAX_PAUSE;
 use crate::state::Stored;
-
-const MAX_PAUSE: u64 = 60 * 60;
 
 /// One that can be used. All times are in seconds since 1970.
 pub(crate) struct Certificate {

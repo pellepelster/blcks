@@ -1,6 +1,8 @@
 //! Allows to log in with credentials that everybody knows, so it must only be used for development.
 //! Returns a JWT.
 
+mod constants;
+
 use std::net::IpAddr;
 
 use async_trait::async_trait;
@@ -12,10 +14,7 @@ use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
 use blcks_module_session_authority::SessionAuthority;
 use schemars::{Schema, SchemaGenerator};
 
-const TYPE: ModuleType = ModuleType::new("dummy-user");
-
-const USER: &str = "user1";
-const PASSWORD: &str = "password1";
+use self::constants::{PASSWORD, TYPE, USER};
 
 pub struct DummyUserAuthenticationModule(SessionAuthority);
 

@@ -6,8 +6,7 @@ use std::time::Duration;
 use blcks_module::{Progress, Step};
 use tokio::time::{Instant, MissedTickBehavior, interval_at};
 
-/// How often the progress is printed. Nothing is printed for work that takes less time.
-const INTERVAL: Duration = Duration::from_secs(2);
+use crate::constants::INTERVAL;
 
 /// Prints the progress of the work until it ends. If it should stop, this still waits until the work
 /// has reached a point where that is possible.

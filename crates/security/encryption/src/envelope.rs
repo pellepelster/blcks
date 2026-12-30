@@ -11,13 +11,9 @@ use hkdf::Hkdf;
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
-use crate::key::{KEY, Key};
+pub use crate::constants::{KEY, NONCE, SEALED_KEY, TAG};
+use crate::key::Key;
 use crate::secret::Secret;
-
-pub const NONCE: usize = 24;
-pub const TAG: usize = 16;
-/// An encrypted data key with its nonce and tag.
-pub const SEALED_KEY: usize = NONCE + KEY + TAG;
 
 /// Encrypts the data keys, derived from the secret.
 #[derive(Clone, PartialEq)]

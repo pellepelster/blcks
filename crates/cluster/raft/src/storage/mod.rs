@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use blcks_core::storage::run_blocking;
-use blcks_database_sqlite::{EncryptedDatabase, Migration, migration};
+use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::BoxError;
 use rusqlite::{Connection, Transaction};
@@ -16,23 +16,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
+use crate::constants::{CLUSTER_ID, LAST_APPLIED, MIGRATIONS, RAFT_ID};
 use crate::model::RaftId;
-
-/// The log and the key-value pairs are in the same database, so that a change is stored together with the
-/// information that it was applied.
-///
-/// A new one is also needed if the format of the JSON in the tables changes. Each node applies it at
-/// another time, so it can change how something is stored, but not what it means.
-pub(crate) const MIGRATIONS: &[Migration] = &[migration!("V1__create_tables")];
-
-// Keys of the meta table
-const RAFT_ID: &str = "raft_id";
-const CLUSTER_ID: &str = "cluster_id";
-const VOTE: &str = "vote";
-const LAST_PURGED: &str = "last_purged";
-const LAST_APPLIED: &str = "last_applied";
-const LAST_MEMBERSHIP: &str = "last_membership";
-const SNAPSHOT: &str = "snapshot";
 
 #[derive(Clone)]
 pub struct Storage {

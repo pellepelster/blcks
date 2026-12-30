@@ -13,13 +13,10 @@ use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use tokio::time::{MissedTickBehavior, interval};
 
+use crate::constants::STATUS_TIMEOUT;
 use crate::model::RaftId;
 use crate::network::{Request, Response};
 use crate::node::Node;
-
-pub(crate) const REFRESH_INTERVAL: Duration = Duration::from_secs(10);
-/// Nodes answer from memory, so they do not need long.
-const STATUS_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// What a node knows about the health of a node, as it is sent to others.
 #[derive(Clone, Debug, Serialize, Deserialize)]

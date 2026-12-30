@@ -8,6 +8,7 @@
 // One of the two parts that can use the disk (DATA-3).
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
+mod constants;
 mod content;
 mod data_directory;
 mod files;

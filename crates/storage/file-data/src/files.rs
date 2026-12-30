@@ -289,7 +289,7 @@ mod tests {
     use tokio::io::AsyncReadExt;
 
     use super::*;
-    use crate::content::{CHUNK, SEALED_CHUNK};
+    use crate::constants::{CHUNK, SEALED_CHUNK};
 
     const CONTENT: &[u8] = b"content-that-must-not-be-readable";
     const METADATA: &[u8] = b"metadata-that-must-not-be-readable";

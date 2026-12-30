@@ -17,8 +17,7 @@ use tokio::fs::File;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, ReadBuf};
 use zeroize::Zeroizing;
 
-pub(crate) const CHUNK: usize = 64 * 1024;
-pub(crate) const SEALED_CHUNK: usize = CHUNK + TAG;
+use crate::constants::{CHUNK, SEALED_CHUNK};
 
 /// Writes everything up to the end of the stream, and returns its size. The key must not be used for
 /// any other file.

@@ -2,18 +2,13 @@
 
 use std::io;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::time::sleep;
 
 use super::state::{self, Command};
+use crate::constants::{MAX_ATTEMPTS, RETRY_DELAY};
 use crate::key_value::Payload;
 use crate::{Node, WriteError};
-
-/// How often a change is tried if others change the same value. Together, this is longer than a node
-/// usually lags behind the leader.
-const MAX_ATTEMPTS: usize = 10;
-const RETRY_DELAY: Duration = Duration::from_millis(100);
 
 /// The only way to write state that is the same on all nodes (DATA-4).
 #[derive(Clone)]

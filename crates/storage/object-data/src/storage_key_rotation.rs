@@ -8,8 +8,7 @@ use blcks_module::Progress;
 use uuid::Uuid;
 
 use super::storage::FilesystemObjectStorage;
-
-const STEP: &str = "changing the keys of objects";
+use crate::constants::STEP;
 
 /// All objects use the new storage key.
 #[derive(Debug, Default)]

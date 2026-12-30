@@ -6,21 +6,10 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::GroceryError;
+use crate::constants::{
+    KEYCAP, MAX_AMOUNT, MAX_CATEGORY_NAME, MAX_ICON, MAX_ITEM_NAME, MAX_LIST_NAME, MAX_UNIT,
+};
 use crate::texts::{self, Text};
-
-pub(crate) const MAX_LIST_NAME: usize = 64;
-pub(crate) const MAX_ITEM_NAME: usize = 128;
-pub(crate) const MAX_CATEGORY_NAME: usize = 32;
-pub(crate) const MAX_UNIT: usize = 16;
-pub(crate) const MAX_CATEGORIES: usize = 30;
-/// That a user has themselves.
-pub(crate) const MAX_LISTS: i64 = 100;
-/// To buy on a list. The history has no limit, because old lists would stop working.
-pub(crate) const MAX_ITEMS: i64 = 1000;
-/// In thousandths.
-pub(crate) const MAX_AMOUNT: i64 = 9_999_999_999;
-/// Some emojis consist of many characters, e.g. a family.
-const MAX_ICON: usize = 32;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ListValues {
@@ -186,7 +175,6 @@ fn thousandths(amount: f64) -> Option<i64> {
 
 /// Whether the text is a single emoji, e.g. also a flag or a key.
 fn is_emoji(text: &str) -> bool {
-    const KEYCAP: char = '\u{20E3}';
     let Some(first) = text.chars().next() else {
         return false;
     };

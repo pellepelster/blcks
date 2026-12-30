@@ -14,9 +14,8 @@ use tokio::time::timeout;
 
 use super::protocol::{Message, Request, Response};
 use super::transport::{Reader, TransportError, Writer};
+use crate::constants::HEARTBEAT_INTERVAL;
 use crate::model::RaftId;
-
-const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 #[error("connection lost")]

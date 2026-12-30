@@ -1,6 +1,7 @@
 //! Checks what applies to all parts of a node together.
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -168,4 +169,72 @@ async fn data_1_workload() {
     // Also makes a small copy.
     grocery.own_photo("a", photo, Some(128)).await.unwrap();
     runtime.shutdown_background();
+}
+
+/// The names of the constants in a formatted source file that belong to no type and to no test.
+fn constants_of(source: &str) -> Vec<String> {
+    let (mut found, mut in_type) = (Vec::new(), false);
+    for line in source.lines() {
+        if line.ends_with("mod tests {") {
+            break;
+        }
+        let content = line.trim_start();
+        let depth = (line.len() - content.len()) / 4;
+        let words: Vec<_> = content.split([' ', '<', ':']).collect();
+        if depth == 0 && !content.is_empty() {
+            let is_type = words.contains(&"impl") || words.contains(&"trait");
+            in_type = is_type && !content.starts_with("//");
+        }
+        let words = match words.as_slice() {
+            [first, rest @ ..] if first.starts_with("pub") => rest,
+            all => all,
+        };
+        // A name in capitals, so no function and no block.
+        if let ["const", name, ..] = words
+            && name
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            && !(in_type && depth == 1)
+        {
+            found.push(name.to_string());
+        }
+    }
+    found
+}
+
+#[test]
+fn code_1_all_constants_are_in_one_file_of_their_crate() {
+    let example = "pub(crate) const A: u8 = 1;\nconst fn b() {}\nimpl C {\n    pub const D: u8 = 1;\n    \
+                   fn e() {\n        const F: u8 = 1;\n    }\n}\nfn g() {\n    const H: u8 = 1;\n}\n\
+                   mod tests {\n    const I: u8 = 1;\n}\n";
+    assert_eq!(constants_of(example), ["A", "F", "H"]);
+
+    /// All source files, except for those of tests.
+    fn sources(directory: &Path, found: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_stem().unwrap().to_str().unwrap();
+            if ["tests", "testing", "target"].contains(&name) {
+                continue;
+            }
+            if path.is_dir() {
+                sources(&path, found);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                found.push(path);
+            }
+        }
+    }
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut found = Vec::new();
+    sources(&crates, &mut found);
+    let mut moved = 0;
+    for path in found {
+        let constants = constants_of(&fs::read_to_string(&path).unwrap());
+        if path.ends_with("src/constants.rs") {
+            moved += constants.len();
+        } else {
+            assert!(constants.is_empty(), "{path:?}: {constants:?}");
+        }
+    }
+    assert!(moved > 200, "{moved}");
 }

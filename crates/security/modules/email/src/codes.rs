@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use blcks_base::push_hex;
 use blcks_encryption::{KEY, Key};
@@ -11,23 +11,10 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
-const CODE_DURATION: Duration = Duration::from_secs(15 * 60);
-/// With this, a code can not be found by trying.
-const MAX_TRIES: u8 = 5;
-
-/// The limits of the codes within the window. The last one is for all addresses together, so that the
-/// mail server does not get too much to do.
-const WINDOW: Duration = Duration::from_secs(60 * 60);
-const MAX_CODES_PER_ADDRESS: usize = 5;
-pub(crate) const MAX_CODES: usize = 60;
-/// The same for a single client. They are lower, so that one alone can not use up the codes of others.
-const MAX_CODES_PER_ADDRESS_AND_CLIENT: usize = 3;
-const MAX_CODES_PER_CLIENT: usize = 30;
-
-/// Without characters that look like others.
-const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-/// 40 random bits.
-const CODE_LENGTH: usize = 8;
+use crate::constants::{
+    ALPHABET, CODE_DURATION, CODE_LENGTH, MAX_CODES, MAX_CODES_PER_ADDRESS,
+    MAX_CODES_PER_ADDRESS_AND_CLIENT, MAX_CODES_PER_CLIENT, MAX_TRIES, WINDOW,
+};
 
 type Hash = [u8; 32];
 
@@ -162,6 +149,8 @@ fn normalize(code: &str) -> Zeroizing<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use std::net::Ipv4Addr;
 
     use super::*;

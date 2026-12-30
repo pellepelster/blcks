@@ -5,13 +5,14 @@
 //! sent afterwards.
 
 mod codes;
+mod constants;
 mod settings;
 mod texts;
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use async_trait::async_trait;
 use blcks_authentication::{
@@ -32,18 +33,9 @@ use tokio::sync::Mutex as AsyncMutex;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::time::sleep;
 
-use crate::codes::{Codes, MAX_CODES};
-use crate::settings::{ENABLED, MOVED, SETTINGS, administrators};
-
-const TYPE: ModuleType = ModuleType::new("email");
-
-/// How long to wait until the other nodes are told again that a session was ended.
-const RETRY_INTERVAL: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 10_000 });
-
-const SUBJECT: &str = "Your code for solidblocks";
-
-const ADDRESS: &str = "address";
-const CODE: &str = "code";
+use self::constants::{ADDRESS, CODE, MAX_CODES, MOVED, RETRY_INTERVAL, SUBJECT, TYPE};
+use crate::codes::Codes;
+use crate::settings::{ENABLED, SETTINGS, administrators};
 
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "EmailDetails")]

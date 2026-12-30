@@ -2,14 +2,17 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Mutex;
-use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_module_openrouter::{OpenRouterError, OpenRouterModule, Question};
 use tokio::time::Instant;
 
+use crate::constants::{
+    DISCOVERY_PERIOD, MAX_AMOUNT, MAX_DISCOVERED_ITEMS, MAX_DISCOVERIES, MAX_ITEM_NAME, MAX_UNIT,
+    TEMPERATURES,
+};
 use crate::ingredients::Ingredient;
-use crate::values::{MAX_AMOUNT, MAX_ITEM_NAME, MAX_UNIT, length};
+use crate::values::length;
 
 /// Reads photos with an AI.
 #[async_trait]
@@ -42,10 +45,6 @@ pub struct DiscoveredItem {
     pub unit: Option<String>,
 }
 
-/// Each photo costs money.
-const MAX_PHOTOS: usize = 30;
-const PERIOD: Duration = Duration::from_secs(60 * 60);
-
 /// Limits how many photos each user can have read.
 #[derive(Default)]
 pub(crate) struct Limit(Mutex<HashMap<String, VecDeque<Instant>>>);
@@ -56,22 +55,22 @@ impl Limit {
         let now = Instant::now();
         let mut users = self.0.lock().unwrap();
         users.retain(|_, times| {
-            while times.front().is_some_and(|time| now - *time >= PERIOD) {
+            while times
+                .front()
+                .is_some_and(|time| now - *time >= DISCOVERY_PERIOD)
+            {
                 times.pop_front();
             }
             !times.is_empty()
         });
         let times = users.entry(user.to_string()).or_default();
-        let is_allowed = times.len() < MAX_PHOTOS;
+        let is_allowed = times.len() < MAX_DISCOVERIES;
         if is_allowed {
             times.push_back(now);
         }
         is_allowed
     }
 }
-
-/// The rest is left out.
-const MAX_ITEMS: usize = 100;
 
 struct Found {
     name: String,
@@ -90,7 +89,9 @@ pub(crate) fn items(ingredients: Vec<Ingredient>) -> Vec<DiscoveredItem> {
         let unit = unit.and_then(|unit| clean(&unit, MAX_UNIT));
         Some(Found { name, amount, unit })
     });
-    let items = merged(found.collect()).into_iter().take(MAX_ITEMS);
+    let items = merged(found.collect())
+        .into_iter()
+        .take(MAX_DISCOVERED_ITEMS);
     items
         .map(|item| DiscoveredItem {
             name: item.name,
@@ -124,9 +125,8 @@ fn is_water(name: &str) -> bool {
     let (kind, name) = name.split_once(' ').unwrap_or(("", &name));
     match name {
         "wasser" | "leitungswasser" => {
-            const KINDS: [&str; 5] = ["kalt", "warm", "heiß", "heiss", "lauwarm"];
             let bare = kind.strip_suffix("es").or(kind.strip_suffix("em"));
-            kind.is_empty() || KINDS.contains(&bare.unwrap_or(kind))
+            kind.is_empty() || TEMPERATURES.contains(&bare.unwrap_or(kind))
         }
         "water" => ["", "cold", "warm", "hot", "lukewarm", "tap"].contains(&kind),
         _ => false,
@@ -203,6 +203,8 @@ fn merged(items: Vec<Found>) -> Vec<Found> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use tokio::time::advance;
 
     use super::*;
@@ -350,12 +352,12 @@ mod tests {
         assert!((1..30).all(|_| limit.take("anna")));
         assert!(!limit.take("anna"));
         assert!(limit.take("ben"));
-        advance(PERIOD - Duration::from_secs(61)).await;
+        advance(DISCOVERY_PERIOD - Duration::from_secs(61)).await;
         assert!(!limit.take("anna"));
         advance(Duration::from_secs(1)).await;
         assert!(limit.take("anna"));
         assert!(!limit.take("anna"));
-        advance(PERIOD).await;
+        advance(DISCOVERY_PERIOD).await;
         assert!(limit.take("ben"));
         assert_eq!(limit.0.lock().unwrap().len(), 1);
     }

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::User;
 
 #[derive(Serialize, JsonSchema)]
-pub(super) struct UserResponse {
+pub(crate) struct UserResponse {
     /// Always the same for the same address.
     id: String,
     email: String,
@@ -28,7 +28,7 @@ impl From<User> for UserResponse {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(super) struct UserRequest {
+pub(crate) struct UserRequest {
     /// Upper and lower case are the same.
     pub(super) email: String,
     /// Empty if the user has none.

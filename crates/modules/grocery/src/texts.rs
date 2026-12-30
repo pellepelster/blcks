@@ -2,6 +2,8 @@
 
 pub use blcks_problem::{Language, Text};
 
+use crate::constants::DEFAULT_CATEGORIES;
+
 blcks_problem::texts! {
     TOO_LARGE_PHOTO = "grocery.photo_too_large",
         "A photo must have at most 10 MB.",
@@ -107,18 +109,7 @@ pub(crate) fn first_list(language: Language) -> &'static str {
 pub(crate) fn default_categories(
     language: Language,
 ) -> impl Iterator<Item = (&'static str, &'static str)> {
-    const CATEGORIES: [(&str, &str, &str); 9] = [
-        ("Fruit & vegetables", "Obst & Gemüse", "🥦"),
-        ("Bakery", "Backwaren", "🥖"),
-        ("Dairy & eggs", "Milchprodukte & Eier", "🧀"),
-        ("Meat & fish", "Fleisch & Fisch", "🥩"),
-        ("Pantry", "Vorräte", "🥫"),
-        ("Frozen", "Tiefkühlkost", "🧊"),
-        ("Drinks", "Getränke", "🥤"),
-        ("Household", "Haushalt", "🧻"),
-        ("Other", "Sonstiges", "🛒"),
-    ];
-    CATEGORIES
+    DEFAULT_CATEGORIES
         .into_iter()
         .map(move |(english, german, icon)| match language {
             Language::English => (english, icon),
@@ -129,25 +120,33 @@ pub(crate) fn default_categories(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::values;
 
     #[test]
     fn api_3_the_texts_are_complete_and_name_the_limits() {
         blcks_problem::check_texts(ALL, &["grocery"]);
         for (text, limit) in [
-            (&INVALID_LIST_NAME, values::MAX_LIST_NAME as f64),
-            (&INVALID_ITEM_NAME, values::MAX_ITEM_NAME as f64),
-            (&INVALID_CATEGORY_NAME, values::MAX_CATEGORY_NAME as f64),
-            (&INVALID_UNIT, values::MAX_UNIT as f64),
-            (&INVALID_AMOUNT, values::MAX_AMOUNT as f64 / 1000.0),
-            (&TOO_MANY_LISTS, values::MAX_LISTS as f64),
-            (&TOO_MANY_ITEMS, values::MAX_ITEMS as f64),
-            (&TOO_MANY_CATEGORIES, values::MAX_CATEGORIES as f64),
+            (&INVALID_LIST_NAME, crate::constants::MAX_LIST_NAME as f64),
+            (&INVALID_ITEM_NAME, crate::constants::MAX_ITEM_NAME as f64),
+            (
+                &INVALID_CATEGORY_NAME,
+                crate::constants::MAX_CATEGORY_NAME as f64,
+            ),
+            (&INVALID_UNIT, crate::constants::MAX_UNIT as f64),
+            (
+                &INVALID_AMOUNT,
+                crate::constants::MAX_AMOUNT as f64 / 1000.0,
+            ),
+            (&TOO_MANY_LISTS, crate::constants::MAX_LISTS as f64),
+            (&TOO_MANY_ITEMS, crate::constants::MAX_ITEMS as f64),
+            (
+                &TOO_MANY_CATEGORIES,
+                crate::constants::MAX_CATEGORIES as f64,
+            ),
             (
                 &TOO_LARGE_PHOTO,
-                (crate::MAX_PHOTO_SIZE / 1024 / 1024) as f64,
+                (crate::constants::MAX_PHOTO_SIZE / 1024 / 1024) as f64,
             ),
-            (&IMAGE_TOO_LARGE, crate::images::MAX_IMAGE_SIZE as f64),
+            (&IMAGE_TOO_LARGE, crate::constants::MAX_IMAGE_SIZE as f64),
         ] {
             for language in [Language::English, Language::German] {
                 let text = text.in_language(language);

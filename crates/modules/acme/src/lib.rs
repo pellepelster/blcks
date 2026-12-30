@@ -6,6 +6,7 @@
 
 mod authority;
 mod certificate;
+mod constants;
 mod domain;
 mod parameters;
 mod state;
@@ -15,7 +16,6 @@ mod texts;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 use std::{fmt, io};
 
 use async_trait::async_trait;
@@ -36,6 +36,7 @@ use uuid::Uuid;
 
 use self::authority::{AcmeClient, Authority, Issued, OrderError};
 use self::certificate::Certificate;
+use self::constants::{INTERVAL, ORDER_TIMEOUT, RENEWAL_CHECK, RENEWAL_CHECK_TIMEOUT, RESERVATION};
 use self::domain::problem_of_domain;
 pub use self::parameters::AcmeParameters;
 use self::state::{Account, State, Stored};
@@ -83,15 +84,6 @@ const fn text(max_length: usize) -> SettingType {
         secret: false,
     }
 }
-
-/// How often the settings and the certificate are checked.
-const INTERVAL: Duration = Duration::from_secs(5);
-/// How long an order can take. Another node takes over after `RESERVATION`.
-const ORDER_TIMEOUT: Duration = Duration::from_secs(5 * 60);
-const RESERVATION: u64 = 10 * 60;
-/// How often the server is asked when it wants the certificate to be renewed.
-const RENEWAL_CHECK: u64 = 6 * 60 * 60;
-const RENEWAL_CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Which certificate the cluster needs.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -2,7 +2,6 @@
 
 use std::convert::Infallible;
 use std::sync::Arc;
-use std::time::Duration;
 
 use aide::openapi::MediaType;
 use axum::Extension;
@@ -15,19 +14,11 @@ use blcks_module::is_enabled;
 use futures_util::stream;
 use tokio::time::{Instant, sleep};
 
-use super::{Caller, READ};
+use super::Caller;
+use crate::constants::{CHECK_INTERVAL, KEEP_ALIVE, LISTENING, READ};
 use crate::{GroceryModule, ListChanges};
 
-/// Shorter times, so that tests do not have to wait.
-const TESTING: bool = cfg!(any(test, feature = "testing"));
-/// How long a client still gets changes after its session ended, or the module was turned off.
-const CHECK_INTERVAL: Duration = Duration::from_millis(if TESTING { 20 } else { 5_000 });
-/// Connections without any data are closed by others, e.g. proxies.
-const KEEP_ALIVE: Duration = Duration::from_millis(if TESTING { 50 } else { 25_000 });
-
-const LISTENING: &str = ": listening\n\n";
-
-pub(super) fn endpoint(module: &Arc<GroceryModule>) -> Endpoint {
+pub(crate) fn endpoint(module: &Arc<GroceryModule>) -> Endpoint {
     let module = module.clone();
     let handler = async move |Extension(session): Extension<Session>, caller: Caller| {
         let changes = Changes {

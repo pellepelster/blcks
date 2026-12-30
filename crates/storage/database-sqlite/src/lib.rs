@@ -10,6 +10,7 @@
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
 mod connection;
+mod constants;
 mod key_file;
 mod migrations;
 
@@ -28,10 +29,8 @@ use blcks_module::BoxError;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use self::connection::{check_pages, connect, damaged, describe, describe_any, open_file, prepare};
+use self::constants::PAGE;
 pub use self::migrations::Migration;
-
-/// The size of the smallest database.
-const PAGE: u64 = 4096;
 
 /// Its files are locked until it is dropped.
 pub struct EncryptedDatabase {

@@ -1,6 +1,6 @@
 //! Command line arguments, and how they are combined with the config file.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use blcks_authentication::is_jwt;
@@ -17,15 +17,12 @@ use zeroize::Zeroizing;
 
 use super::ClusterOptions;
 use super::config::{Config, ConfigError, ConfigFile};
+use crate::constants::{
+    DEFAULT_API_ADDRESS, DEFAULT_CONTROLLER_DATA_DIR, DEFAULT_HTTP_ADDRESS, DEFAULT_HTTPS_ADDRESS,
+    DEFAULT_LISTEN_ADDRESS,
+};
 use crate::controller::ControllerOptions;
 use crate::process::protect_memory;
-
-const DEFAULT_LISTEN_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
-const DEFAULT_CONTROLLER_DATA_DIR: &str = "blcks-data";
-const DEFAULT_API_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 9090);
-/// Only used while the module for HTTPS is turned on.
-const DEFAULT_HTTP_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 80);
-const DEFAULT_HTTPS_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 443);
 
 #[derive(Parser)]
 #[command(name = "blcks", version)]

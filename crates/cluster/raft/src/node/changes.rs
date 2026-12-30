@@ -1,19 +1,16 @@
 //! Changes of the replicated data, and the requests of other nodes.
 
-use std::time::Duration;
-
 use blcks_module::BoxError;
 use openraft::Snapshot;
 use openraft::errors::{ClientWriteError, RaftError};
 use openraft::raft::AppendError;
 use tokio::time::timeout;
 
-use super::{JOIN_TIMEOUT, Node};
+use super::Node;
+use crate::constants::{JOIN_TIMEOUT, WRITE_TIMEOUT};
 use crate::key_value::{Payload, state};
 use crate::model::TypeConfig;
 use crate::network::{Request, Response};
-
-const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, thiserror::Error)]
 pub enum WriteError {

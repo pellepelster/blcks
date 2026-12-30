@@ -1,6 +1,7 @@
 //! Sends emails for other modules with the mail server of the cluster. Neither the emails nor their addresses
 //! are stored or logged.
 
+mod constants;
 mod settings;
 mod smtp;
 #[cfg(test)]

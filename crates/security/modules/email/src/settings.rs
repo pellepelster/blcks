@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use blcks_authentication::parse_address;
 use blcks_module::{EnabledSetting, ModuleSettings};
 use blcks_problem::Text;
-use blcks_settings::{Setting, SettingName, SettingType, Settings};
+use blcks_settings::{Setting, SettingType, Settings};
 
 use crate::texts;
 
@@ -25,16 +25,6 @@ pub(crate) static SETTINGS: ModuleSettings = ModuleSettings {
     description: "Log in with a code that is sent by email.",
     settings: &[&ADDRESSES],
 };
-
-/// The module for the mail server has them now. One of them is a secret that nothing uses any more.
-pub(crate) const MOVED: [SettingName; 6] = [
-    SettingName::new("host"),
-    SettingName::new("port"),
-    SettingName::new("encryption"),
-    SettingName::new("username"),
-    SettingName::new("password"),
-    SettingName::new("from"),
-];
 
 const fn text(max_length: usize) -> SettingType {
     SettingType::Text {

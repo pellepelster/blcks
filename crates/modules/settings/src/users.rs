@@ -9,10 +9,8 @@ use blcks_module_cluster::keys::key_of;
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, Settings};
 
+use crate::constants::USER_SETTINGS;
 use crate::store::{SettingsStore, unless_damaged};
-
-/// Follows the key of the module.
-const USER_SETTINGS: &str = "user-settings";
 
 /// The settings of the users of one module, and no others. Reads the values as this node knows them, which can
 /// lag behind the leader. A change returns once a majority has stored it.
