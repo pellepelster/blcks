@@ -2,14 +2,14 @@
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, ModuleId, ModuleType};
-use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule};
+use blcks_module_cluster::RaftClusterModule;
 use blcks_module_session_authority::{EndedSessions, SESSION_DURATION, Session};
-use blcks_raft::WriteError;
+use blcks_raft::{KeyValueList, WriteError};
 
 use crate::constants::ENDED_SESSIONS;
 
 /// Each entry has the id of a session as its name, and the time when it expires as its value.
-pub(crate) struct ReplicatedEndedSessions(ModuleEntriesStore);
+pub(crate) struct ReplicatedEndedSessions(KeyValueList);
 
 impl ReplicatedEndedSessions {
     /// Of one login module.

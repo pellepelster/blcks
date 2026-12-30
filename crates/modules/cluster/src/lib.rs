@@ -26,13 +26,13 @@ use axum::extract::Path;
 use axum::http::Method;
 use blcks_endpoint::{Endpoint, Permission};
 use blcks_module::{BoxError, Health, Module, ModuleId, ModuleType};
-use blcks_raft::{KeyValueStore, NetworkHealth, Node};
+use blcks_raft::{KeyValueList, KeyValueStore, NetworkHealth, Node};
 use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
 pub use self::api::{no_leader, not_changed, not_written};
 use self::constants::{KEY_PATH, TYPE};
-pub use self::entries::ModuleEntriesStore;
+use self::entries::list_of;
 pub use self::user_data::{TemporaryData, UserDataCleaner, UserDataKey, UserDataStore};
 
 /// Joins the cluster, and accepts connections from other nodes.
@@ -65,9 +65,9 @@ impl RaftClusterModule {
         module_type: ModuleType,
         id: ModuleId,
         list: &'static str,
-    ) -> ModuleEntriesStore {
+    ) -> KeyValueList {
         let store = KeyValueStore::new(self.node.clone());
-        ModuleEntriesStore::new(store, module_type, id, list)
+        list_of(store, module_type, id, list)
     }
 }
 

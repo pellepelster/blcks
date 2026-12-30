@@ -21,9 +21,9 @@ use axum::http::Method;
 use blcks_authentication::{KnownUser, UserDirectory, account_id, parse_address};
 use blcks_endpoint::{Endpoint, Permission};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType};
-use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule, UserDataCleaner};
+use blcks_module_cluster::{RaftClusterModule, UserDataCleaner};
 use blcks_problem::Problem;
-use blcks_raft::WriteError;
+use blcks_raft::{KeyValueList, WriteError};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Map, Value};
 use time::OffsetDateTime;
@@ -63,7 +63,7 @@ pub enum AddError {
 }
 
 pub struct UsersModule {
-    accounts: ModuleEntriesStore,
+    accounts: KeyValueList,
     data: UserDataCleaner,
 }
 
@@ -142,7 +142,7 @@ impl UsersModule {
             stored.insert(SESSIONS.to_string(), sessions.clone().into());
             Ok(Value::Object(stored).to_string())
         };
-        self.accounts.update(id, change).await
+        self.accounts.update_existing(id, change).await
     }
 
     /// The users, and how many entries are damaged.

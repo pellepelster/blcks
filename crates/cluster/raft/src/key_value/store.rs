@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use tokio::time::sleep;
 
+use super::list::KeyValueList;
 use super::model::Command;
 use super::state;
 use crate::constants::{MAX_ATTEMPTS, RETRY_DELAY};
@@ -18,6 +19,11 @@ pub struct KeyValueStore(Arc<Node>);
 impl KeyValueStore {
     pub fn new(node: Arc<Node>) -> Self {
         Self(node)
+    }
+
+    /// Only the pairs whose keys start with the prefix, by the rest of the key.
+    pub fn below(self, prefix: String) -> KeyValueList {
+        KeyValueList::new(self, prefix)
     }
 
     /// The value as this node knows it, which can lag behind the leader.
@@ -37,6 +43,12 @@ impl KeyValueStore {
     /// Returns once a majority has stored it.
     pub async fn set(&self, key: String, value: String) -> Result<(), WriteError> {
         self.write(&Command::Set { key, value }).await
+    }
+
+    /// Never replaces a value: fails with `WriteError::Changed` if there already is one, also if this node does
+    /// not know it yet.
+    pub async fn add(&self, key: String, value: String) -> Result<(), WriteError> {
+        self.replace(key, None, value).await
     }
 
     /// Sets the value only if nobody has changed it since it was read as `expected`. Otherwise, this fails
@@ -79,6 +91,17 @@ impl KeyValueStore {
                 result => return result.map(|()| true),
             }
         }
+    }
+
+    /// Changes a value, and returns whether there is one. Never adds a value again that others delete at the
+    /// same time, and never overwrites their changes: then `change` is called again with the new value.
+    pub async fn update_existing(
+        &self,
+        key: String,
+        change: impl Fn(&str) -> Result<String, String>,
+    ) -> Result<bool, WriteError> {
+        let change = |stored: Option<&str>| stored.map(&change).transpose();
+        self.update(key, change).await
     }
 
     /// Returns once a majority has stored it. The key does not have to exist.

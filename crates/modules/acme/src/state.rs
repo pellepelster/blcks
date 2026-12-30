@@ -5,8 +5,8 @@ use std::io;
 use async_trait::async_trait;
 use blcks_base::hex;
 use blcks_module::{BoxError, ModuleId, ModuleType};
-use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule};
-use blcks_raft::WriteError;
+use blcks_module_cluster::RaftClusterModule;
+use blcks_raft::{KeyValueList, WriteError};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
@@ -17,9 +17,9 @@ use crate::constants::{ACCOUNT, CERTIFICATE, FIRST_DELAY, MAX_DELAY, ORDER, RESE
 use crate::model::{Account, Order, Stored};
 
 pub(crate) struct State {
-    entries: ModuleEntriesStore,
+    entries: KeyValueList,
     /// By the hash of the token, because this is a valid name (NAMING-1).
-    proofs: ModuleEntriesStore,
+    proofs: KeyValueList,
     /// A certificate can not be stored, as if there was no majority.
     #[cfg(test)]
     pub(crate) fails: std::sync::atomic::AtomicBool,
@@ -92,7 +92,7 @@ impl State {
                 None => Ok(text(new(0, None))),
             }
         };
-        match self.entries.update(ORDER, change).await {
+        match self.entries.update_existing(ORDER, change).await {
             Ok(true) => return Ok(true),
             Ok(false) => {}
             Err(WriteError::Failed(error)) if error == RESERVED => return Ok(false),
@@ -141,7 +141,7 @@ impl State {
             }
             Ok(serde_json::to_string(&order).expect("it only has texts and numbers"))
         };
-        self.entries.update(ORDER, change).await.map(drop)
+        self.entries.update_existing(ORDER, change).await.map(drop)
     }
 
     pub(crate) async fn proof(&self, token: &str) -> io::Result<Option<String>> {

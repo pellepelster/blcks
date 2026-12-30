@@ -4,13 +4,12 @@
 use std::io;
 use std::time::Duration;
 
-use blcks_base::{check_id, problem_of_id};
+use blcks_base::problem_of_id;
 use blcks_module::{ModuleId, ModuleType};
-use blcks_raft::{KeyValueStore, WriteError};
+use blcks_raft::{KeyValueList, KeyValueStore, WriteError};
 
-use crate::ModuleEntriesStore;
 use crate::constants::{KEEP_DURATION, PREFIX};
-use crate::keys::key_of;
+use crate::entries::list_of;
 use crate::model::Temporary;
 
 /// What an entry belongs to. Made from the id of a user, or from it and a name if a user can have several.
@@ -45,11 +44,7 @@ pub enum TemporaryData {
 ///
 /// Users have the id of their account, never their email address. An id or a name that is not valid (NAMING-1)
 /// has no data, and can not get some. All times are in seconds since 1970.
-pub struct UserDataStore {
-    store: KeyValueStore,
-    /// What the keys of all users start with.
-    prefix: String,
-}
+pub struct UserDataStore(KeyValueList);
 
 impl UserDataStore {
     /// Panics if the name of the list is not valid (NAMING-1).
@@ -59,16 +54,12 @@ impl UserDataStore {
         id: ModuleId,
         list: &'static str,
     ) -> Self {
-        check_id(list);
-        Self {
-            store,
-            prefix: format!("{}/{list}/", key_of(module_type, id)),
-        }
+        Self(list_of(store, module_type, id, list))
     }
 
     pub async fn get(&self, key: impl Into<UserDataKey<'_>>) -> io::Result<Option<String>> {
-        match self.key(key.into()) {
-            Ok(key) => self.store.get(key).await,
+        match name_of(key.into()) {
+            Ok(name) => self.0.get(&name).await,
             Err(_) => Ok(None),
         }
     }
@@ -79,7 +70,7 @@ impl UserDataStore {
         key: impl Into<UserDataKey<'_>>,
         value: String,
     ) -> Result<(), WriteError> {
-        self.store.set(self.key(key.into())?, value).await
+        self.0.set(&name_of(key.into())?, value).await
     }
 
     /// Changes existing data, and returns whether there is some. Never adds data again that others delete at
@@ -89,17 +80,16 @@ impl UserDataStore {
         key: impl Into<UserDataKey<'_>>,
         change: impl Fn(&str) -> Result<String, String>,
     ) -> Result<bool, WriteError> {
-        let Ok(key) = self.key(key.into()) else {
+        let Ok(name) = name_of(key.into()) else {
             return Ok(false);
         };
-        let change = |stored: Option<&str>| stored.map(&change).transpose();
-        self.store.update(key, change).await
+        self.0.update_existing(&name, change).await
     }
 
     /// Also succeeds if there is nothing, because this node possibly does not know it yet.
     pub async fn delete(&self, key: impl Into<UserDataKey<'_>>) -> Result<(), WriteError> {
-        match self.key(key.into()) {
-            Ok(key) => self.store.delete(key).await,
+        match name_of(key.into()) {
+            Ok(name) => self.0.delete(&name).await,
             Err(_) => Ok(()),
         }
     }
@@ -113,12 +103,12 @@ impl UserDataStore {
         now: u64,
         duration: Duration,
     ) -> Result<(), WriteError> {
-        let key = self.key(key.into())?;
+        let name = name_of(key.into())?;
         let value = Temporary {
             expires_at: now.saturating_add(duration.as_secs()),
             value: Some(value),
         };
-        self.store.set(key, value.to_text()).await?;
+        self.0.set(&name, value.to_text()).await?;
         // Can be done the next time too.
         if let Err(error) = self.delete_expired(now).await {
             eprintln!("could not delete expired data of users: {error}");
@@ -151,10 +141,10 @@ impl UserDataStore {
         now: u64,
         accept: impl FnOnce(&str) -> Option<T>,
     ) -> Result<Option<T>, WriteError> {
-        let Ok(key) = self.key(key.into()) else {
+        let Ok(name) = name_of(key.into()) else {
             return Ok(None);
         };
-        let Some(stored) = self.store.get(key.clone()).await.map_err(failed)? else {
+        let Some(stored) = self.0.get(&name).await.map_err(failed)? else {
             return Ok(None);
         };
         let data = Temporary::parse(&stored).map_err(failed)?;
@@ -167,7 +157,7 @@ impl UserDataStore {
             value: None,
         };
         // Only one can change it, so nobody else gets it.
-        match (self.store.replace(key, Some(stored), used.to_text())).await {
+        match (self.0.replace(&name, Some(stored), used.to_text())).await {
             Ok(()) => Ok(Some(accepted)),
             Err(WriteError::Changed) => Ok(None),
             Err(error) => Err(error),
@@ -175,26 +165,25 @@ impl UserDataStore {
     }
 
     async fn delete_expired(&self, now: u64) -> Result<(), WriteError> {
-        let all = self.store.list(self.prefix.clone()).await;
-        for (key, stored) in all.map_err(failed)? {
+        for (name, stored) in self.0.list().await.map_err(failed)? {
             // What is damaged is of no use anymore.
             let expires_at = Temporary::parse(&stored).map_or(0, |data| data.expires_at);
             if expires_at.saturating_add(KEEP_DURATION) < now {
-                self.store.delete(key).await?;
+                self.0.delete(&name).await?;
             }
         }
         Ok(())
     }
+}
 
-    /// Fails if a part is not valid, because the data could be below another key then.
-    fn key(&self, key: UserDataKey<'_>) -> Result<String, WriteError> {
-        let parts = [Some(key.user), key.name];
-        if let Some(problem) = parts.into_iter().flatten().find_map(problem_of_id) {
-            return Err(WriteError::Failed(problem.to_string()));
-        }
-        let name = key.name.map(|name| format!("/{name}")).unwrap_or_default();
-        Ok(format!("{}{}{name}", self.prefix, key.user))
+/// The name of the entry. Fails if a part is not valid, because the data could be below another key then.
+fn name_of(key: UserDataKey<'_>) -> Result<String, WriteError> {
+    let parts = [Some(key.user), key.name];
+    if let Some(problem) = parts.into_iter().flatten().find_map(problem_of_id) {
+        return Err(WriteError::Failed(problem.to_string()));
     }
+    let name = key.name.map(|name| format!("/{name}")).unwrap_or_default();
+    Ok(format!("{}{name}", key.user))
 }
 
 impl Temporary {
@@ -227,11 +216,7 @@ impl UserDataCleaner {
     }
 
     /// The same, but keeps the entry of the user in this list.
-    pub async fn delete_others(
-        &self,
-        user: &str,
-        kept: &ModuleEntriesStore,
-    ) -> Result<(), WriteError> {
+    pub async fn delete_others(&self, user: &str, kept: &KeyValueList) -> Result<(), WriteError> {
         self.delete_without(user, Some(&kept.key(user))).await
     }
 
