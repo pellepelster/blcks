@@ -14,7 +14,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
-use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
+use blcks_module::{ConfigurationSource, EnabledSetting, ModuleSettings};
 use blcks_problem::{Kind, Problem};
 use blcks_settings::Settings;
 use schemars::{Schema, SchemaGenerator};
@@ -24,10 +24,10 @@ pub use self::client::{OpenRouterError, Question};
 use self::constants::{NO_TEXT, TEXT_PROMPT, TEXT_TIMEOUT, TRANSCRIPTION_TIMEOUT};
 use self::model::OpenRouterDetails;
 pub use self::parameters::OpenRouterParameters;
-use self::settings::{API_KEY, ENABLED, SETTINGS, SPEECH_MODEL, VISION_MODEL};
+use self::settings::{API_KEY, CONFIGURATION, ENABLED, SPEECH_MODEL, VISION_MODEL};
 
 pub struct OpenRouterModule {
-    settings: Box<dyn SettingsSource>,
+    settings: Box<dyn ConfigurationSource>,
     client: Client,
     problem: Mutex<Option<LastError>>,
 }
@@ -42,11 +42,11 @@ struct LastError {
 impl OpenRouterModule {
     pub const TYPE: ModuleType = ModuleType::new("openrouter");
     pub const ENABLED: &'static EnabledSetting = &ENABLED;
-    pub const SETTINGS: &'static ModuleSettings = &SETTINGS;
+    pub const CONFIGURATION: &'static ModuleSettings = &CONFIGURATION;
 
     /// The settings have to be the ones of this module.
     pub fn new(
-        settings: impl SettingsSource,
+        settings: impl ConfigurationSource,
         parameters: &OpenRouterParameters,
     ) -> Result<Self, BoxError> {
         let client = Client::new(parameters.url.as_deref())?;
@@ -58,7 +58,7 @@ impl OpenRouterModule {
         self.ready_values().await.map(drop)
     }
 
-    fn with_client(settings: impl SettingsSource, client: Client) -> Self {
+    fn with_client(settings: impl ConfigurationSource, client: Client) -> Self {
         Self {
             settings: Box::new(settings),
             client,
@@ -176,20 +176,20 @@ impl Module for OpenRouterModule {
         generator.subschema_for::<OpenRouterDetails>()
     }
 
-    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
-        Some(&SETTINGS)
+    fn configuration(&self) -> Option<&'static ModuleSettings> {
+        Some(&CONFIGURATION)
     }
 
     fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
         Some(&ENABLED)
     }
 
-    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+    fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
         Some(&*self.settings)
     }
 
     /// Asks OpenRouter whether it accepts a new key. Nothing is sent while it is turned off.
-    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
+    async fn check_configuration(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
         if !ENABLED.is_on(new) {
             return Vec::new();
         }

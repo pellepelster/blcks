@@ -1,4 +1,4 @@
-//! The admin settings of the module (MODULE-6).
+//! The configuration of the module (MODULE-6).
 
 use blcks_module::{EnabledSetting, ModuleSettings};
 use blcks_settings::{Setting, SettingType};
@@ -34,7 +34,7 @@ pub(crate) static SPEECH_MODEL: Setting = Setting::new(
     model("openai/whisper-large-v3-turbo"),
 );
 
-pub(crate) static SETTINGS: ModuleSettings = ModuleSettings {
+pub(crate) static CONFIGURATION: ModuleSettings = ModuleSettings {
     description: "Configure OpenRouter access to enable AI functions.",
     settings: &[&API_KEY, &VISION_MODEL, &SPEECH_MODEL],
 };

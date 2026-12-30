@@ -65,7 +65,7 @@ fn with_key(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let operation = path_parameter(operation, "key", description);
     let operation = error::<400>(
         operation,
-        "The request is not valid UTF-8, or the key belongs to the settings.",
+        "The request is not valid UTF-8, or the key belongs to a module.",
     );
     unexpected_error(operation)
 }

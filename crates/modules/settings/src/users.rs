@@ -83,7 +83,7 @@ mod tests {
         let first = store(FIRST, ModuleId::DEFAULT);
         let on = changes(json!({ "a": true }));
         first.set("u1", &on).await.unwrap();
-        let key = "modules/first/default/user-settings/u1".to_string();
+        let key = "modules/first/default/settings/u1".to_string();
         assert_eq!(pairs.get(key).await.unwrap().unwrap(), r#"{"a":true}"#);
         assert!(first.user_settings("u1").await.unwrap().switch(&A));
         assert!(!first.user_settings("u1").await.unwrap().switch(&B));

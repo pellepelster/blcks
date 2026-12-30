@@ -35,8 +35,8 @@ use blcks_base::{Page, PageRequest, time_since_1970};
 use blcks_core::storage::run_blocking;
 use blcks_endpoint::Endpoint;
 use blcks_module::{
-    BoxError, EnabledSetting, Health, HealthStatus, Module, ModuleSettings, ModuleType, Progress,
-    SettingsSource, UserSettingsSource,
+    BoxError, ConfigurationSource, EnabledSetting, Health, HealthStatus, Module, ModuleSettings,
+    ModuleType, Progress, UserSettingsSource,
 };
 use rusqlite::{Connection, Transaction};
 use schemars::{Schema, SchemaGenerator};
@@ -63,7 +63,7 @@ type Clock = Box<dyn Fn() -> i64 + Send + Sync>;
 
 pub struct GroceryModule {
     storage: Arc<GroceryStorage>,
-    settings: Box<dyn SettingsSource>,
+    settings: Box<dyn ConfigurationSource>,
     recognizer: Arc<dyn Recognizer>,
     discoveries: Limit,
     users: Arc<dyn UserDirectory>,
@@ -86,7 +86,7 @@ impl GroceryModule {
     /// The settings have to be the ones of this module.
     pub fn new(
         storage: GroceryStorage,
-        settings: impl SettingsSource,
+        settings: impl ConfigurationSource,
         recognizer: Arc<dyn Recognizer>,
         users: Arc<dyn UserDirectory>,
         user_settings: impl UserSettingsSource,
@@ -104,7 +104,7 @@ impl GroceryModule {
 
     fn with_clock(
         storage: GroceryStorage,
-        settings: impl SettingsSource,
+        settings: impl ConfigurationSource,
         recognizer: Arc<dyn Recognizer>,
         users: Arc<dyn UserDirectory>,
         user_settings: impl UserSettingsSource,
@@ -703,7 +703,7 @@ impl Module for GroceryModule {
         Some(&ENABLED)
     }
 
-    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+    fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
         Some(&*self.settings)
     }
 }

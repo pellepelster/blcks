@@ -532,7 +532,7 @@ describe('App', () => {
     const nodes = () =>
       [...page().querySelectorAll('.module-name')].map((name) => name.textContent.trim());
     await update(() => entries()[1].click());
-    await update(() => http.expectOne('/v1/admin/settings').flush([]));
+    await update(() => http.expectOne('/v1/admin/configuration').flush([]));
     expect(page().querySelector('h1')?.textContent).toBe('Node data');
     expect(nodes()).toEqual(['node1', 'node2']);
     expect(page().querySelector('form')).toBeNull();
@@ -559,15 +559,15 @@ describe('App', () => {
       ],
     };
     expect(tabs()).toEqual([]);
-    await update(() => http.expectOne('/v1/admin/settings').flush([settings]));
+    await update(() => http.expectOne('/v1/admin/configuration').flush([settings]));
     await update(() =>
       http
-        .expectOne('/v1/test/second/admin/settings')
+        .expectOne('/v1/test/second/admin/configuration')
         .flush({ values: { size: 'a' }, secrets: {} }),
     );
     expect(page().querySelector('h1')?.textContent).toBe('Other');
     expect(shownTabs()).toEqual([
-      ['Settings', 'page'],
+      ['Configuration', 'page'],
       ['Status', null],
     ]);
     const panel = () => page().querySelector<HTMLElement>('blcks-settings-panel')!;
@@ -601,7 +601,7 @@ describe('App', () => {
     report1.nodes[0].modules['users'] = { name: 'Users', status: 'healthy', details: null };
     await update(() => request().flush(report1));
     await update(() => TestBed.inject(Router).navigateByUrl('/modules/users'));
-    await update(() => http.expectOne('/v1/admin/settings').flush([]));
+    await update(() => http.expectOne('/v1/admin/configuration').flush([]));
     const user = { id: 'u1', email: 'a@example.org', name: null, added: '2026-01-31T12:00:00Z' };
     await update(() => http.expectOne('/v1/users/admin/accounts').flush([user]));
     const panel = () => element.querySelector<HTMLElement>('blcks-users-panel');
@@ -644,9 +644,9 @@ describe('App', () => {
       enabled: { name: 'enabled', label: 'On', description: '', type: 'switch', default: false },
       settings: [],
     };
-    await update(() => http.expectOne('/v1/admin/settings').flush([settings]));
+    await update(() => http.expectOne('/v1/admin/configuration').flush([settings]));
     const values = (enabled: boolean) => ({ values: { enabled }, secrets: {} });
-    await update(() => http.expectOne('/v1/test/admin/settings').flush(values(false)));
+    await update(() => http.expectOne('/v1/test/admin/configuration').flush(values(false)));
     const shown = element.querySelector('blcks-module')!;
     expect(shown.querySelectorAll('.nav-link')).toHaveLength(0);
     expect(shown.querySelector('[aria-label=Status]')).toBeNull();
@@ -654,7 +654,7 @@ describe('App', () => {
 
     await update(() => shown.querySelector<HTMLElement>('[role=switch]')!.click());
     await update(() => shown.querySelector<HTMLElement>('[type=submit]')!.click());
-    await update(() => http.expectOne('/v1/test/admin/settings').flush(values(true)));
+    await update(() => http.expectOne('/v1/test/admin/configuration').flush(values(true)));
     // At once, not only with the next health.
     expect(shown.querySelectorAll('.nav-link')).toHaveLength(2);
   });
@@ -666,6 +666,6 @@ describe('App', () => {
     expect(page().textContent).toContain('Loading');
     await update(() => request().flush(report(health())));
     expect(page().textContent).toContain('No node has a module with this address.');
-    http.expectNone('/v1/admin/settings');
+    http.expectNone('/v1/admin/configuration');
   });
 });

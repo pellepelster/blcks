@@ -2,16 +2,16 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { ModuleSettings } from './module-settings';
+import { ModuleConfiguration } from './module-settings';
 import { SettingsForm } from './settings-form';
 
-/** The settings of a module. Shows nothing if it has none. */
+/** The configuration of a module. Shows nothing if it has none. */
 @Component({
   selector: 'blcks-settings-panel',
   imports: [SettingsForm],
   template: `
     @if (failed()) {
-      <div class="alert alert-danger" role="alert">The settings could not be loaded.</div>
+      <div class="alert alert-danger" role="alert">The configuration could not be loaded.</div>
       <button type="button" class="btn btn-primary" (click)="load()">Try again</button>
     }
     <!-- A list, so that another module gets a new form. -->
@@ -28,7 +28,7 @@ export class SettingsPanel {
   readonly module = input.required<string>();
 
   /** Undefined until they are loaded. */
-  private readonly modules = signal<ModuleSettings[] | undefined>(undefined);
+  private readonly modules = signal<ModuleConfiguration[] | undefined>(undefined);
   protected readonly shown = computed(() =>
     (this.modules() ?? []).filter((described) => described.id === this.module()),
   );
@@ -50,7 +50,7 @@ export class SettingsPanel {
   protected load(): void {
     this.failed.set(false);
     this.http
-      .get<ModuleSettings[]>('/v1/admin/settings')
+      .get<ModuleConfiguration[]>('/v1/admin/configuration')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (modules) => this.modules.set(modules),

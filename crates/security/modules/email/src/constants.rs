@@ -3,7 +3,6 @@
 use std::time::Duration;
 
 use blcks_module::ModuleType;
-use blcks_settings::SettingName;
 
 // The module.
 
@@ -37,15 +36,3 @@ pub(crate) const MAX_CODES_PER_CLIENT: usize = 30;
 pub(crate) const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /// 40 random bits.
 pub(crate) const CODE_LENGTH: usize = 8;
-
-// Settings.
-
-/// The module for the mail server has them now. One of them is a secret that nothing uses any more.
-pub(crate) const MOVED: [SettingName; 6] = [
-    SettingName::new("host"),
-    SettingName::new("port"),
-    SettingName::new("encryption"),
-    SettingName::new("username"),
-    SettingName::new("password"),
-    SettingName::new("from"),
-];

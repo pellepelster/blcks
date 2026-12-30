@@ -1,4 +1,4 @@
-//! The admin settings of the module (MODULE-6).
+//! The configuration of the module (MODULE-6).
 
 use std::collections::HashSet;
 
@@ -21,7 +21,7 @@ pub(crate) static ADDRESSES: Setting = Setting::new(
      users.",
     text(2000),
 );
-pub(crate) static SETTINGS: ModuleSettings = ModuleSettings {
+pub(crate) static CONFIGURATION: ModuleSettings = ModuleSettings {
     description: "Log in with a code that is sent by email.",
     settings: &[&ADDRESSES],
 };

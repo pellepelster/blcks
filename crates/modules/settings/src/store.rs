@@ -88,15 +88,6 @@ impl SettingsStore {
         };
         self.pairs.update(key.to_string(), change).await.map(drop)
     }
-
-    /// Deletes all settings that are stored together, if there are some.
-    pub(crate) async fn delete_object(&self, key: &str) -> Result<(), WriteError> {
-        let stored = self.pairs.get(key.to_string()).await;
-        if stored.is_ok_and(|stored| stored.is_none()) {
-            return Ok(());
-        }
-        self.pairs.delete(key.to_string()).await
-    }
 }
 
 fn key_of_one(key: &str, name: &SettingName) -> String {
@@ -150,10 +141,6 @@ mod tests {
         store.set("a", &KEY, None).await.unwrap();
         assert_eq!(store.get("a", &KEY).await.unwrap(), None);
         assert_eq!(store.get_object("a").await.unwrap(), object());
-        store.delete_object("a").await.unwrap();
-        assert!(store.get_object("a").await.unwrap().is_empty());
-        // There is nothing left to delete.
-        store.delete_object("a").await.unwrap();
     }
 
     #[tokio::test]

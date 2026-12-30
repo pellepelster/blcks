@@ -11,7 +11,7 @@ use blcks_core::NodeHealth;
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::{
-    BoxError, ControllerDataDirectory, Module, Progress, SettingsSource, UserSettingsSource,
+    BoxError, ConfigurationSource, ControllerDataDirectory, Module, Progress, UserSettingsSource,
 };
 use blcks_module_cluster::testing;
 use blcks_module_grocery::testing::add_photo_with_copy;
@@ -123,7 +123,7 @@ impl UserDirectory for NoUsers {
 struct NoSettings;
 
 #[async_trait]
-impl SettingsSource for NoSettings {
+impl ConfigurationSource for NoSettings {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         Ok(Some(Settings::default()))
     }

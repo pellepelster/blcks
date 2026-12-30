@@ -17,7 +17,7 @@ const IMAGE: &[u8] = b"image";
 struct TestSettings(Arc<Mutex<Settings>>);
 
 #[async_trait]
-impl SettingsSource for TestSettings {
+impl ConfigurationSource for TestSettings {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         let values = self.0.lock().unwrap().clone();
         Ok(ENABLED.is_on(&values).then_some(values))
@@ -216,7 +216,7 @@ async fn sends_nothing_while_it_is_off() {
     let error = module.transcription(b"", "audio/wav").await;
     assert_eq!(error, Err(OpenRouterError::Off));
     let (old, new) = (values(json!({})), values(json!({ "api-key": "new" })));
-    assert!(module.check_settings(&old, &new).await.is_empty());
+    assert!(module.check_configuration(&old, &new).await.is_empty());
     assert_eq!(health_of(&module).await, health("healthy", None));
     assert_eq!(server.take_requests(), []);
 
@@ -236,9 +236,9 @@ async fn checks_a_new_key() {
     let without = values(json!({ "enabled": true }));
     let model = values(json!({ "enabled": true, "api-key": KEY, "vision-model": "a/b" }));
 
-    let problems = module.check_settings(&off, &without).await;
+    let problems = module.check_configuration(&off, &without).await;
     assert_eq!(problems, [Problem::from(&texts::NO_KEY)]);
-    assert!(module.check_settings(&on, &model).await.is_empty());
+    assert!(module.check_configuration(&on, &model).await.is_empty());
     assert_eq!(server.take_requests(), []);
 
     for (old, new, key) in [(&off, &on, "key-1"), (&on, &other, "key-2")] {
@@ -251,7 +251,7 @@ async fn checks_a_new_key() {
             ),
         ] {
             server.answers(status, "{}");
-            let problems = module.check_settings(old, new).await;
+            let problems = module.check_configuration(old, new).await;
             assert_eq!(problems, Vec::from_iter(expected));
             let request = "GET /key HTTP/1.1".to_string();
             let expected = (request, format!("Bearer {key}"), Value::Null);
@@ -353,7 +353,7 @@ async fn only_uses_encrypted_connections() {
         Err(OpenRouterError::NotReachable)
     );
     assert_eq!(server.take_requests(), []);
-    assert!(SETTINGS.check().is_ok());
+    assert!(CONFIGURATION.check().is_ok());
     assert!(client::Client::new(None).is_ok());
     // Only a test server on the same machine can do without.
     for url in [

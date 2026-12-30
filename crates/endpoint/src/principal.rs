@@ -13,10 +13,10 @@ pub enum Permission {
     DataRead,
     /// Change and delete the replicated data.
     DataWrite,
-    /// Read the admin settings of the modules, but no secrets.
-    SettingsRead,
-    /// Change the admin settings of the modules.
-    SettingsWrite,
+    /// Read the configuration of the modules, but no secrets.
+    ConfigurationRead,
+    /// Change the configuration of the modules.
+    ConfigurationWrite,
     /// Read the list of the users.
     UsersRead,
     /// Add and delete users.
@@ -51,8 +51,8 @@ impl Role {
             Permission::HealthRead
             | Permission::DataRead
             | Permission::DataWrite
-            | Permission::SettingsRead
-            | Permission::SettingsWrite
+            | Permission::ConfigurationRead
+            | Permission::ConfigurationWrite
             | Permission::UsersRead
             | Permission::UsersWrite
             | Permission::ListsAssign => match self {

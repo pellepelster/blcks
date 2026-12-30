@@ -45,7 +45,7 @@ impl TestSettings {
 }
 
 #[async_trait]
-impl SettingsSource for TestSettings {
+impl ConfigurationSource for TestSettings {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         let values = self.0.lock().unwrap().clone();
         Ok(ENABLED.is_on(&values).then_some(values))
@@ -54,7 +54,7 @@ impl SettingsSource for TestSettings {
 
 fn values(options: &Value) -> Settings {
     let mut settings = vec![ENABLED.setting()];
-    settings.extend(SETTINGS.settings);
+    settings.extend(CONFIGURATION.settings);
     let changes = accept(&settings, options.as_object().unwrap()).0;
     Settings::default().with(&changes)
 }
@@ -210,7 +210,7 @@ async fn api_5_tells_everything_that_is_wrong_with_the_settings() {
         let changes = changes.iter();
         let new = changes.fold(options(25), |new, (name, value)| with(new, name, value));
         let (old, new) = (Settings::default(), values(&new));
-        let problems = module.check_settings(&old, &new).await;
+        let problems = module.check_configuration(&old, &new).await;
         let fields = problems
             .iter()
             .map(|problem| problem.field().unwrap().to_string());
@@ -243,10 +243,10 @@ async fn api_5_tells_everything_that_is_wrong_with_the_settings() {
     ] {
         assert_eq!(check(wrong).await, expected, "{wrong:?}");
     }
-    assert!(SETTINGS.check().is_ok());
+    assert!(CONFIGURATION.check().is_ok());
     // Nothing is needed while it is off, so that a part can be saved.
     let old = values(&options(25));
-    let off = module.check_settings(&old, &Settings::default()).await;
+    let off = module.check_configuration(&old, &Settings::default()).await;
     assert!(off.is_empty());
 }
 
@@ -256,7 +256,7 @@ async fn another_server_does_not_get_the_password() {
     let module = MailModule::new(TestSettings::new(&options(25)));
     let password = |changes: Value| {
         let changes = changes.as_object().unwrap();
-        let mut changes = accept(SETTINGS.settings, changes).0;
+        let mut changes = accept(CONFIGURATION.settings, changes).0;
         module.complete_changes(&old, &mut changes);
         old.with(&changes).text(&PASSWORD)
     };

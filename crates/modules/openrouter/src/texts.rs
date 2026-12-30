@@ -1,4 +1,4 @@
-//! What is wrong with the settings, in all languages.
+//! What is wrong with the configuration, in all languages.
 
 blcks_problem::texts! {
     NO_KEY = "openrouter.no_api_key" ("api-key"),

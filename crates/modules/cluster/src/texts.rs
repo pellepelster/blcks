@@ -2,7 +2,7 @@
 
 blcks_problem::texts! {
     RESERVED_KEY = "cluster.reserved_key" ("key"),
-        "The key belongs to the settings, which have their own endpoints.",
+        "The key belongs to a module, which has its own endpoints.",
         "Der Schlüssel gehört zu den Einstellungen, die eigene Endpunkte haben.";
     NO_LEADER = "cluster.no_leader",
         "Nothing was changed, because the cluster has no reachable leader.",

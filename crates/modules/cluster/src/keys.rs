@@ -2,11 +2,11 @@
 
 use blcks_module::{ModuleId, ModuleType};
 
-pub use crate::constants::{OLD_SETTINGS_PREFIX, PREFIX};
+pub use crate::constants::PREFIX;
 
 /// Whether the replicated value of this key belongs to a module.
 pub fn is_of_a_module(key: &str) -> bool {
-    key.starts_with(PREFIX) || key.starts_with(OLD_SETTINGS_PREFIX)
+    key.starts_with(PREFIX)
 }
 
 /// Where all replicated data of a module is stored, like its directory (SETTINGS-1, DATA-5).
@@ -21,9 +21,8 @@ mod tests {
     #[test]
     fn module_6_knows_the_keys_of_the_modules() {
         for key in [
-            "modules/first/default",
+            "modules/first/default/configuration",
             "modules/first/other/enabled",
-            "settings/first",
         ] {
             assert!(is_of_a_module(key), "{key}");
         }

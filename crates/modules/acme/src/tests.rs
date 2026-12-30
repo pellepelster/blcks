@@ -109,7 +109,7 @@ impl Setup {
 
     async fn set(&self, domain: &str, accept_terms: bool) {
         let settings = json!({"domain": domain, "accept-terms": accept_terms});
-        let key = "modules/acme/default".to_string();
+        let key = "modules/acme/default/configuration".to_string();
         self.pairs.set(key, settings.to_string()).await.unwrap();
     }
 

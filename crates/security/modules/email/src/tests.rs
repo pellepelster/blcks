@@ -8,7 +8,7 @@ use blcks_authentication::Token;
 use blcks_encryption::Secret;
 use blcks_module_session_authority::SESSION_DURATION;
 use blcks_problem::in_english;
-use blcks_settings::{SettingName, accept};
+use blcks_settings::accept;
 use serde_json::{Value, json};
 
 use super::*;
@@ -65,7 +65,7 @@ impl TestSettings {
 }
 
 #[async_trait]
-impl SettingsSource for TestSettings {
+impl ConfigurationSource for TestSettings {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         let values = self.0.lock().unwrap().clone();
         Ok(ENABLED.is_on(&values).then_some(values))
@@ -74,7 +74,7 @@ impl SettingsSource for TestSettings {
 
 fn values(options: &Value) -> Settings {
     let mut settings = vec![ENABLED.setting()];
-    settings.extend(SETTINGS.settings);
+    settings.extend(CONFIGURATION.settings);
     let changes = accept(&settings, options.as_object().unwrap()).0;
     Settings::default().with(&changes)
 }
@@ -278,7 +278,7 @@ async fn module_6_rejects_wrong_settings() {
     let (on, off) = (values(&options()), Settings::default());
     let check = async |old: &Settings, addresses: &str| {
         let new = values(&with(options(), "addresses", addresses));
-        in_english(&module.check_settings(old, &new).await)
+        in_english(&module.check_configuration(old, &new).await)
     };
     for valid in [ADMIN, "a@example.org,, B@example.org ,"] {
         assert_eq!(check(&off, valid).await, "", "{valid}");
@@ -290,31 +290,17 @@ async fn module_6_rejects_wrong_settings() {
         let problem = check(&on, wrong).await;
         assert!(problem.starts_with(expected), "{problem}");
     }
-    assert!(SETTINGS.check().is_ok());
+    assert!(CONFIGURATION.check().is_ok());
 
     // It can not be turned on without the mail server, but everything else can be changed.
     *mail_module.error.lock().unwrap() = Some(MailError::Off);
     assert_eq!(check(&off, ADMIN).await, "The mail server is turned off.");
     assert_eq!(check(&on, ADMIN).await, "");
-    let problems = module.check_settings(&on, &off).await;
+    let problems = module.check_configuration(&on, &off).await;
     assert!(problems.is_empty());
     *mail_module.error.lock().unwrap() = Some(MailError::InvalidSettings);
     let problem = check(&off, ADMIN).await;
     assert!(problem.contains("mail server cannot be used"), "{problem}");
-}
-
-#[tokio::test]
-async fn removes_the_settings_of_the_mail_server_of_older_versions() {
-    let (mail_module, _received) = test_mail();
-    let module = module(&mail_module);
-    let (mut changes, _) = accept(
-        &[ENABLED.setting()],
-        json!({"enabled": true}).as_object().unwrap(),
-    );
-    module.complete_changes(&Settings::default(), &mut changes);
-    assert_eq!(changes[&EnabledSetting::NAME], Some(true.into()));
-    assert_eq!(changes[&SettingName::new("password")], None);
-    assert!(!changes.contains_key(&SettingName::new("addresses")));
 }
 
 #[tokio::test]

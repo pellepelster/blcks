@@ -30,7 +30,7 @@ blcks_problem::texts! {
         "Turn on the AI in your settings first.",
         "Schalte zuerst die KI in deinen Einstellungen ein.";
     NO_API_KEY = "grocery.no_api_key",
-        "There is no API key for OpenRouter in the settings.",
+        "There is no API key for OpenRouter in the configuration.",
         "In den Einstellungen fehlt der API-Schlüssel für OpenRouter.";
     TOO_MANY_DISCOVERIES = "grocery.too_many_discoveries",
         "Too many photos were recognized, please try again later.",

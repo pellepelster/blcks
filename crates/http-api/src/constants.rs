@@ -33,6 +33,8 @@ pub(crate) const SESSION_PATH: &str = "/session";
 
 pub(crate) const APP_CODE_PATH: &str = "/session/app/code";
 
+pub(crate) const CONFIGURATION_PATH: &str = "/configuration";
+
 pub(crate) const SETTINGS_PATH: &str = "/settings";
 
 // Descriptions of the settings.

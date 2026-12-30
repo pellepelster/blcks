@@ -7,7 +7,7 @@
         This node does not answer. Everything shown can be outdated.
       </div>
     }
-    @if (settings.hasContent() !== undefined && !(off() && shown() === 'settings')) {
+    @if (configuration.hasContent() !== undefined && !(off() && shown() === 'configuration')) {
       <nav class="nav nav-underline" aria-label="Parts of the module">
         @for (part of tabs(); track part.id) {
           <a
@@ -22,7 +22,11 @@
       </nav>
     }
     <!-- Only hidden, so that changes that are not saved yet are kept. -->
-    <blcks-settings-panel #settings [module]="module.key" [hidden]="shown() !== 'settings'" />
+    <blcks-settings-panel
+      #configuration
+      [module]="module.key"
+      [hidden]="shown() !== 'configuration'"
+    />
     @if (hasUsers()) {
       <blcks-users-panel [hidden]="shown() !== 'users'" />
     }

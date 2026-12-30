@@ -1,4 +1,4 @@
-//! The admin settings of the module (MODULE-6).
+//! The configuration of the module (MODULE-6).
 
 use blcks_module::{EnabledSetting, ModuleSettings};
 use blcks_settings::{Setting, SettingType};
@@ -39,7 +39,7 @@ pub(crate) static TEST_SERVER: Setting = Setting::new(
     SettingType::Switch { default: false },
 );
 
-pub(crate) static SETTINGS: ModuleSettings = ModuleSettings {
+pub(crate) static CONFIGURATION: ModuleSettings = ModuleSettings {
     description: "Get a certificate from Let's Encrypt, and offer the web apps and the API with HTTPS.",
     settings: &[&DOMAIN, &EMAIL, &TERMS, &TEST_SERVER],
 };

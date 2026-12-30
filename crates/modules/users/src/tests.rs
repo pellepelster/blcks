@@ -200,7 +200,7 @@ async fn settings_2_the_settings_of_a_user_are_deleted_with_them() {
     let (users, pairs) = start(&directory).await;
     let ada = users.add(ADA, "").await.unwrap();
     let zoe = users.add("zoe@example.org", "").await.unwrap();
-    let settings = |user: &User| format!("modules/other/default/user-settings/{}", user.id);
+    let settings = |user: &User| format!("modules/other/default/settings/{}", user.id);
     let store = async |user| {
         let stored = pairs.set(settings(user), "{}".to_string()).await;
         stored.unwrap();

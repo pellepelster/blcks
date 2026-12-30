@@ -35,7 +35,7 @@ describe('SettingsPanel', () => {
     ],
   };
   const other = { ...module, id: 'other', path: 'other', description: 'Another one.' };
-  const url = '/v1/group/test/admin/settings';
+  const url = '/v1/group/test/admin/configuration';
 
   let http: HttpTestingController;
 
@@ -54,7 +54,7 @@ describe('SettingsPanel', () => {
       action();
       await fixture.whenStable();
     };
-    await update(() => http.expectOne('/v1/admin/settings').flush([module, other]));
+    await update(() => http.expectOne('/v1/admin/configuration').flush([module, other]));
     const values = { values: { enabled, size: 'a' }, secrets: { key: true } };
     await update(() => http.expectOne(url).flush(values));
     const field = <T extends HTMLElement>(name: string) =>
@@ -172,7 +172,7 @@ describe('SettingsPanel', () => {
 
     await update(() => fixture.componentRef.setInput('module', 'other'));
     const values = { values: { enabled: true, size: 'a' }, secrets: { key: false } };
-    await update(() => http.expectOne('/v1/other/admin/settings').flush(values));
+    await update(() => http.expectOne('/v1/other/admin/configuration').flush(values));
     expect(element.textContent).toContain('Another one.');
     expect(field('size')).toBeNull();
     // Changes that were not saved never get to another module.

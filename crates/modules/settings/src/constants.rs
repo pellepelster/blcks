@@ -7,7 +7,9 @@ use blcks_module::ModuleType;
 /// `settings` is already a part of the paths of the API (MODULE-5).
 pub(crate) const TYPE: ModuleType = ModuleType::new("module-settings");
 
-// Settings of the users.
+// Follow the key of the module.
 
-/// Follows the key of the module.
-pub(crate) const USER_SETTINGS: &str = "user-settings";
+/// What administrators change for everybody.
+pub(crate) const CONFIGURATION: &str = "configuration";
+/// What each user has for themselves.
+pub(crate) const USER_SETTINGS: &str = "settings";

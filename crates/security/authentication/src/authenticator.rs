@@ -226,7 +226,7 @@ mod tests {
 
     use async_trait::async_trait;
     use blcks_module::{
-        EnabledSetting, Health, HealthStatus, Module, ModuleGroup, ModuleType, SettingsSource,
+        ConfigurationSource, EnabledSetting, Health, HealthStatus, Module, ModuleGroup, ModuleType,
     };
     use blcks_settings::Settings;
 
@@ -243,7 +243,7 @@ mod tests {
     struct TestSettings;
 
     #[async_trait]
-    impl SettingsSource for TestSettings {
+    impl ConfigurationSource for TestSettings {
         async fn settings(&self) -> Result<Option<Settings>, BoxError> {
             let is_on = IS_ON.lock().unwrap().ok_or("not readable")?;
             Ok(is_on.then(Settings::default))
@@ -279,7 +279,7 @@ mod tests {
             (self.0 == "switch").then_some(&ON)
         }
 
-        fn settings_source(&self) -> Option<&dyn SettingsSource> {
+        fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
             Some(&TestSettings)
         }
     }

@@ -8,12 +8,12 @@ use serde_json::{Map, Value};
 
 use blcks_endpoint::ApiErrorMessage;
 
-/// The settings that a module has, without their values.
+/// The configuration that a module has, without the values.
 #[derive(Clone, Serialize, JsonSchema)]
-pub(crate) struct ModuleSettingsResponse {
+pub(crate) struct ConfigurationResponse {
     /// The key of the module.
     pub(super) id: String,
-    /// The values are at `/v1/<path>/admin/settings`.
+    /// The values are at `/v1/<path>/admin/configuration`.
     pub(super) path: String,
     pub(super) name: &'static str,
     pub(super) description: &'static str,

@@ -35,7 +35,7 @@ use blcks_raft::Node;
 use tokio::net::TcpListener;
 
 use crate::app_codes::AppCodes;
-use crate::endpoints::{Endpoints, ModuleSettingsResponse};
+use crate::endpoints::{ConfigurationResponse, Endpoints};
 
 pub use crate::public::PublicPorts;
 
@@ -50,8 +50,8 @@ pub struct Api {
 /// What the endpoints need.
 struct ApiState {
     node: Arc<Node>,
-    /// Only of modules that have admin settings.
-    described_settings: Vec<ModuleSettingsResponse>,
+    /// Only of modules that have a configuration.
+    described_configuration: Vec<ConfigurationResponse>,
     modules_with_user_settings: Vec<Arc<dyn Module>>,
     health: NodeHealth,
     authenticator: Arc<Authenticator>,
@@ -81,7 +81,7 @@ impl Api {
             openapi: openapi::finish(endpoints.clone(), modules),
             endpoints,
             state: Arc::new(ApiState {
-                described_settings: endpoints::describe_settings(modules),
+                described_configuration: endpoints::describe_settings(modules),
                 modules_with_user_settings: (modules.iter())
                     .filter(|module| module.user_settings().is_some())
                     .cloned()

@@ -16,9 +16,6 @@ pub(crate) const KEY_PATH: &str = "/kv/{key}";
 /// secret.
 pub const PREFIX: &str = "modules/";
 
-/// Where older versions stored all settings of a module. Can still have secrets.
-pub const OLD_SETTINGS_PREFIX: &str = "settings/";
-
 // The database.
 
 /// The name of the database.

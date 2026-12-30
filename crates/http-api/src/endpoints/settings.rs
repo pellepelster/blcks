@@ -1,5 +1,5 @@
-//! Endpoints to read and change the settings of the modules: those of administrators (MODULE-6), and the ones
-//! that each user has for themselves (SETTINGS-2).
+//! Endpoints to read and change the configuration of the modules (MODULE-6), and the settings that each
+//! user has for themselves (SETTINGS-2).
 
 mod model;
 
@@ -11,13 +11,13 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use blcks_endpoint::Principal;
 use blcks_module::{
-    EnabledSetting, Module, all_admin_settings, is_enabled, module_key, module_path,
+    EnabledSetting, Module, all_configuration, is_enabled, module_key, module_path,
 };
-use blcks_module_settings::{ModuleSettingsStore, SaveError, UserSettingsStore};
+use blcks_module_settings::{ConfigurationStore, SaveError, UserSettingsStore};
 use blcks_problem::{Language, Problem, Severity};
 use blcks_settings::{Setting, Settings, accept};
 
-pub(crate) use self::model::ModuleSettingsResponse;
+pub(crate) use self::model::ConfigurationResponse;
 use self::model::{SettingResponse, SettingsRequest, SettingsResponse, UserSettingsResponse};
 use crate::ApiState;
 use crate::constants::NO_ACCOUNT;
@@ -25,13 +25,13 @@ use crate::texts;
 use blcks_endpoint::Failure;
 use blcks_endpoint::openapi::{error, json_errors, unexpected_error};
 
-pub(crate) fn describe(modules: &[Arc<dyn Module>]) -> Vec<ModuleSettingsResponse> {
+pub(crate) fn describe(modules: &[Arc<dyn Module>]) -> Vec<ConfigurationResponse> {
     let described = |module: &Arc<dyn Module>| {
-        let (enabled, settings) = (module.enabled_setting(), module.admin_settings());
+        let (enabled, settings) = (module.enabled_setting(), module.configuration());
         if enabled.is_none() && settings.is_none() {
             return None;
         }
-        Some(ModuleSettingsResponse {
+        Some(ConfigurationResponse {
             id: module_key(&**module),
             path: module_path(&**module),
             name: module.name(),
@@ -141,44 +141,43 @@ async fn load_own(store: &UserSettingsStore, principal: &Principal) -> Result<Se
         .map_err(Failure::unexpected)
 }
 
-pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<ModuleSettingsResponse>> {
-    Json(api.described_settings.clone())
+pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<ConfigurationResponse>> {
+    Json(api.described_configuration.clone())
 }
 
 pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     operation
         .summary("What an administrator can change while the nodes run, without the values")
-        .response_with::<200, Json<Vec<ModuleSettingsResponse>>, _>(|response| {
-            response.description("The settings of all modules that have some.")
+        .response_with::<200, Json<Vec<ConfigurationResponse>>, _>(|response| {
+            response.description("The configuration of all modules that have one.")
         })
 }
 
 /// Reads the data of this node, which can lag behind the leader.
 pub(super) async fn read(
-    store: Arc<ModuleSettingsStore>,
+    store: Arc<ConfigurationStore>,
     module: Arc<dyn Module>,
 ) -> Result<Json<SettingsResponse>, Failure> {
     let settings = load(&store).await?;
     Ok(Json(SettingsResponse::new(
-        &all_admin_settings(&*module),
+        &all_configuration(&*module),
         &settings,
     )))
 }
 
 pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    let summary =
-        "The admin settings of the module. They can be older than the ones of other nodes";
+    let summary = "The configuration of the module. It can be older than the one of other nodes";
     let operation = operation.summary(summary);
     unexpected_error(operation)
 }
 
 pub(super) async fn write(
-    store: Arc<ModuleSettingsStore>,
+    store: Arc<ConfigurationStore>,
     module: Arc<dyn Module>,
     language: Language,
     changes: SettingsRequest,
 ) -> Result<Json<SettingsResponse>, Failure> {
-    let described = all_admin_settings(&*module);
+    let described = all_configuration(&*module);
     let (mut changes, mut problems) = accept(&described, &changes.values);
     let old = load(&store).await?;
     module.complete_changes(&old, &mut changes);
@@ -186,7 +185,7 @@ pub(super) async fn write(
     let is_wrong = |name: &str| problems.iter().any(|problem| problem.field() == Some(name));
     // What the module needs depends on whether it is turned on.
     if !is_wrong(EnabledSetting::NAME.as_str()) {
-        let mut others = module.check_settings(&old, &new).await;
+        let mut others = module.check_configuration(&old, &new).await;
         // Those that need another value to be valid first (API-5).
         let wrong: Vec<_> = problems.iter().filter_map(Problem::field).collect();
         others.retain(|other| !wrong.iter().any(|field| other.depends_on(field)));
@@ -213,7 +212,8 @@ fn not_saved(error: SaveError) -> Failure {
 }
 
 pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    let operation = operation.summary("Changes some admin settings of the module on all nodes");
+    let operation =
+        operation.summary("Changes a part of the configuration of the module on all nodes");
     let mut operation = describe_change(operation);
     operation = blcks_module_cluster::no_leader(operation);
     operation = error::<502>(
@@ -240,7 +240,7 @@ fn describe_change(operation: TransformOperation<'_>) -> TransformOperation<'_> 
     unexpected_error(operation)
 }
 
-async fn load(store: &ModuleSettingsStore) -> Result<Settings, Failure> {
+async fn load(store: &ConfigurationStore) -> Result<Settings, Failure> {
     store.get_to_change().await.map_err(Failure::unexpected)
 }
 

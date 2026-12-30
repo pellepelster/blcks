@@ -61,7 +61,7 @@ impl EnabledSetting {
 
 /// Where a module gets its own settings from, and no others (MODULE-6).
 #[async_trait]
-pub trait SettingsSource: Send + Sync + 'static {
+pub trait ConfigurationSource: Send + Sync + 'static {
     /// The current values as this node knows them. They can change at any time, so they must not be kept.
     /// `None` while the module is turned off (MODULE-8).
     async fn settings(&self) -> Result<Option<Settings>, BoxError>;
@@ -74,7 +74,7 @@ pub trait SettingsSource: Send + Sync + 'static {
 
 /// Several parts can share one source.
 #[async_trait]
-impl<T: SettingsSource> SettingsSource for Arc<T> {
+impl<T: ConfigurationSource> ConfigurationSource for Arc<T> {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         T::settings(self).await
     }
@@ -85,10 +85,10 @@ impl<T: SettingsSource> SettingsSource for Arc<T> {
 }
 
 /// Everything that an administrator can change of a module, first the one that turns it off.
-pub fn all_admin_settings(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
+pub fn all_configuration(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
     let enabled = module.enabled_setting().map(EnabledSetting::setting);
     let settings = module
-        .admin_settings()
+        .configuration()
         .map_or(&[][..], |described| described.settings);
     enabled
         .into_iter()
@@ -114,14 +114,14 @@ impl<T: UserSettingsSource> UserSettingsSource for Arc<T> {
 
 /// Fails if the settings that a module describes contradict themselves.
 pub fn check_descriptions(module: &(impl Module + ?Sized)) -> Result<(), BoxError> {
-    if let Some(admin) = module.admin_settings() {
+    if let Some(admin) = module.configuration() {
         admin.check()?;
     }
     let Some(own) = module.user_settings() else {
         return Ok(());
     };
     own.check()?;
-    let admin = module.admin_settings();
+    let admin = module.configuration();
     for setting in own.settings {
         let name = setting.name();
         if setting.is_secret() {
@@ -129,7 +129,7 @@ pub fn check_descriptions(module: &(impl Module + ?Sized)) -> Result<(), BoxErro
         }
         let has = |admin: &ModuleSettings| admin.settings.iter().any(|other| other.name() == name);
         if admin.is_some_and(has) {
-            return Err(format!("{name} is both an admin setting and a user setting").into());
+            return Err(format!("{name} is both in the configuration and a user setting").into());
         }
     }
     Ok(())
@@ -140,7 +140,7 @@ pub async fn is_enabled(module: &(impl Module + ?Sized)) -> Result<Option<bool>,
     if module.enabled_setting().is_none() {
         return Ok(None);
     }
-    let source = module.settings_source();
+    let source = module.configuration_source();
     let source = source.ok_or("the module does not know its settings")?;
     Ok(Some(source.is_on().await?))
 }
@@ -157,7 +157,7 @@ mod tests {
     static KEY: Setting = switch("key");
     static NAME: Setting = switch("name");
     static ON: EnabledSetting = EnabledSetting::new("", "", true);
-    static SETTINGS: ModuleSettings = of(&[&NAME, &KEY]);
+    static CONFIGURATION: ModuleSettings = of(&[&NAME, &KEY]);
 
     const fn switch(name: &'static str) -> Setting {
         Setting::new(name, "", "", SettingType::Switch { default: false })
@@ -173,7 +173,7 @@ mod tests {
     struct Source(Option<Settings>);
 
     #[async_trait]
-    impl SettingsSource for Source {
+    impl ConfigurationSource for Source {
         async fn settings(&self) -> Result<Option<Settings>, BoxError> {
             Ok(self.0.clone())
         }
@@ -203,8 +203,8 @@ mod tests {
             unreachable!()
         }
 
-        fn admin_settings(&self) -> Option<&'static ModuleSettings> {
-            Some(&SETTINGS)
+        fn configuration(&self) -> Option<&'static ModuleSettings> {
+            Some(&CONFIGURATION)
         }
 
         fn user_settings(&self) -> Option<&'static ModuleSettings> {
@@ -215,7 +215,7 @@ mod tests {
             self.enabled
         }
 
-        fn settings_source(&self) -> Option<&dyn SettingsSource> {
+        fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
             self.source.as_ref().map(|source| source as _)
         }
     }
@@ -239,7 +239,7 @@ mod tests {
             ("more than one setting enabled", of(&[&OTHER])),
             ("the setting wrong is not valid", of(&[&KEY, &WRONG])),
         ];
-        SETTINGS.check().unwrap();
+        CONFIGURATION.check().unwrap();
         for (message, settings) in &ALL_WRONG {
             let error = settings.check().unwrap_err().to_string();
             assert!(error.contains(message), "{error}");
@@ -265,7 +265,7 @@ mod tests {
             ("more than one setting own", of(&[&OWN, &OWN])),
             ("the user setting secret is secret", of(&[&OWN, &SECRET])),
             (
-                "key is both an admin setting and a user setting",
+                "key is both in the configuration and a user setting",
                 of(&[&KEY]),
             ),
         ];
@@ -312,7 +312,7 @@ mod tests {
                 source: None,
                 user: None,
             };
-            let settings = all_admin_settings(&module).into_iter();
+            let settings = all_configuration(&module).into_iter();
             settings
                 .map(|setting| setting.name().to_string())
                 .collect::<Vec<_>>()

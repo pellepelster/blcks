@@ -166,7 +166,7 @@ def test_all_nodes_offer_https_with_one_certificate(setup: Setup, browser: Brows
     assert health["status"] == "healthy", health
     details = health["details"]
     assert details["domain"] == DOMAIN and details["valid_until"] and details["renewed_at"]
-    settings = setup.get(f"{setup.url}/v1/acme/admin/settings", Authorization=token)
+    settings = setup.get(f"{setup.url}/v1/acme/admin/configuration", Authorization=token)
     for text in [json.dumps(health), json.dumps(settings), setup.logs()]:
         assert "PRIVATE KEY" not in text and "BEGIN" not in text
 

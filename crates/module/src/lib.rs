@@ -26,7 +26,7 @@ pub use self::model::{Health, HealthStatus};
 pub use self::parameters::{InvalidParameter, ModuleParameters, Parameter, ParameterValues};
 pub use self::progress::{Progress, Step, Stopped};
 pub use self::settings::{
-    EnabledSetting, ModuleSettings, SettingsSource, UserSettingsSource, all_admin_settings,
+    ConfigurationSource, EnabledSetting, ModuleSettings, UserSettingsSource, all_configuration,
     check_descriptions, is_enabled,
 };
 
@@ -83,7 +83,7 @@ pub trait Module: Send + Sync + 'static {
 
     /// What an administrator can change while the node runs, for everybody (MODULE-6). Always the same. By
     /// default, there is nothing to change.
-    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
+    fn configuration(&self) -> Option<&'static ModuleSettings> {
         None
     }
 
@@ -100,18 +100,18 @@ pub trait Module: Send + Sync + 'static {
     }
 
     /// Where this module gets its own settings from. Needed if it can be turned off (MODULE-8).
-    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+    fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
         None
     }
 
     /// Adds what has to change together with the changes of an administrator, e.g. removes a secret that was only
-    /// for the old values. Called before `check_settings`.
+    /// for the old values. Called before `check_configuration`.
     fn complete_changes(&self, _old: &Settings, _changes: &mut SettingChanges) {}
 
     /// Tells everything that is wrong with new values that are valid on their own, e.g. because they do
     /// not fit together (API-5). They must not contain secrets. If another value was not valid, it still has the
     /// old value, so a problem that depends on it has to tell this with `needs`.
-    async fn check_settings(&self, _old: &Settings, _new: &Settings) -> Vec<Problem> {
+    async fn check_configuration(&self, _old: &Settings, _new: &Settings) -> Vec<Problem> {
         Vec::new()
     }
 }

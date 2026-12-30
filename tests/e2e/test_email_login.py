@@ -188,7 +188,7 @@ def test_module_8_the_login_is_only_offered_while_it_is_on(setup: Setup, browser
     enter_code(page, setup.code())
     expect_logged_in(page)
     token = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
-    settings = f"{setup.url}/v1/mail/admin/settings"
+    settings = f"{setup.url}/v1/mail/admin/configuration"
     assert MAIL_PASSWORD not in json.dumps(setup.get(settings, **token))
     assert setup.get(settings, **token)["secrets"] == {"password": True}
 

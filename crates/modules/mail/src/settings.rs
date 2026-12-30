@@ -1,4 +1,4 @@
-//! The admin settings of the module (MODULE-6).
+//! The configuration of the module (MODULE-6).
 
 use blcks_module::{EnabledSetting, ModuleSettings};
 use blcks_problem::Problem;
@@ -70,7 +70,7 @@ pub(crate) static FROM: Setting = Setting::new(
     "The address that the emails come from, for example blcks@example.org.",
     text(254),
 );
-pub(crate) static SETTINGS: ModuleSettings = ModuleSettings {
+pub(crate) static CONFIGURATION: ModuleSettings = ModuleSettings {
     description: "Send emails with a mail server, e.g. the codes to log in.",
     settings: &[&HOST, &PORT, &ENCRYPTION, &USERNAME, &PASSWORD, &FROM],
 };

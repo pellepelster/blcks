@@ -1,4 +1,4 @@
-//! Allows to log in with a code that is sent by email. The addresses in the admin settings
+//! Allows to log in with a code that is sent by email. The addresses in the configuration
 //! belong to administrators, all others to the users of the cluster.
 //!
 //! Nobody can find out which addresses these are: the answers are always the same, and a code is only
@@ -22,21 +22,21 @@ use blcks_authentication::{
 };
 use blcks_base::{hex, time_since_1970};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleType};
-use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
+use blcks_module::{ConfigurationSource, EnabledSetting, ModuleSettings};
 use blcks_module_mail::{MailError, MailSender};
 use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
 use blcks_problem::{Kind, Language, Problem};
-use blcks_settings::{SettingChanges, Settings};
+use blcks_settings::Settings;
 use schemars::{Schema, SchemaGenerator};
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::time::sleep;
 
-use self::constants::{ADDRESS, CODE, MAX_CODES, MOVED, RETRY_INTERVAL, SUBJECT, TYPE};
+use self::constants::{ADDRESS, CODE, MAX_CODES, RETRY_INTERVAL, SUBJECT, TYPE};
 use self::model::Details;
 use crate::codes::Codes;
-use crate::settings::{ENABLED, SETTINGS, administrators};
+use crate::settings::{CONFIGURATION, ENABLED, administrators};
 
 struct Mail {
     address: String,
@@ -53,7 +53,7 @@ struct Owner {
 /// Codes only exist in memory, so all of them end when the node is stopped, and other nodes do not accept
 /// them. The sessions stay valid.
 pub struct EmailAuthenticationModule {
-    settings: Box<dyn SettingsSource>,
+    settings: Box<dyn ConfigurationSource>,
     mail: Arc<dyn MailSender>,
     /// Without it, only administrators can log in.
     users: Option<Arc<dyn UserDirectory>>,
@@ -75,7 +75,7 @@ impl EmailAuthenticationModule {
 
     /// The settings have to be the ones of this module.
     pub fn new(
-        settings: impl SettingsSource,
+        settings: impl ConfigurationSource,
         mail: Arc<dyn MailSender>,
         sessions: SessionAuthority,
     ) -> Self {
@@ -313,25 +313,20 @@ impl Module for EmailAuthenticationModule {
         generator.subschema_for::<Details>()
     }
 
-    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
-        Some(&SETTINGS)
+    fn configuration(&self) -> Option<&'static ModuleSettings> {
+        Some(&CONFIGURATION)
     }
 
     fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
         Some(&ENABLED)
     }
 
-    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+    fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
         Some(&*self.settings)
     }
 
-    /// Removes what older versions stored here.
-    fn complete_changes(&self, _old: &Settings, changes: &mut SettingChanges) {
-        changes.extend(MOVED.map(|name| (name, None)));
-    }
-
     /// Does not connect to the mail server, because an attempt to log in tells if it works.
-    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
+    async fn check_configuration(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
         if !ENABLED.is_on(new) {
             return Vec::new();
         }

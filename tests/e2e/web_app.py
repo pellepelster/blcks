@@ -137,7 +137,7 @@ class Setup:
         return health
 
     def change_settings(self, module: str, values: dict[str, bool | str]) -> tuple[int, str]:
-        path = f"/v1/{module}/admin/settings"
+        path = f"/v1/{module}/admin/configuration"
         headers = {"Authorization": f"Bearer {ADMIN_TOKEN}", "Content-Type": "application/json"}
         content = json.dumps({"values": values}).encode()
         request = urllib.request.Request(self.url + path, content, headers, method="PUT")

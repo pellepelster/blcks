@@ -13,14 +13,14 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use blcks_module::{
-    EnabledSetting, Health, HealthStatus, Module, ModuleSettings, ModuleType, SettingsSource,
+    ConfigurationSource, EnabledSetting, Health, HealthStatus, Module, ModuleSettings, ModuleType,
 };
 use blcks_problem::{Problem, in_english};
 use blcks_settings::{SettingChanges, Settings};
 use schemars::{Schema, SchemaGenerator};
 
 use self::model::MailDetails;
-use self::settings::{ENABLED, HOST, PASSWORD, SETTINGS, mailer};
+use self::settings::{CONFIGURATION, ENABLED, HOST, PASSWORD, mailer};
 use self::smtp::{Mailer, SmtpOptions};
 
 /// Never contains the address or the content of an email.
@@ -28,10 +28,10 @@ use self::smtp::{Mailer, SmtpOptions};
 pub enum MailError {
     #[error("the mail server is turned off")]
     Off,
-    #[error("the settings of the mail server can not be read")]
+    #[error("the configuration of the mail server can not be read")]
     NoSettings,
     /// Only possible if two administrators changed them at the same time.
-    #[error("the settings of the mail server are not valid")]
+    #[error("the configuration of the mail server is not valid")]
     InvalidSettings,
     #[error("{0}")]
     NotSent(String),
@@ -48,7 +48,7 @@ pub trait MailSender: Send + Sync + 'static {
 }
 
 pub struct MailModule {
-    settings: Box<dyn SettingsSource>,
+    settings: Box<dyn ConfigurationSource>,
     problem: Mutex<Option<LastError>>,
 }
 
@@ -64,7 +64,7 @@ impl MailModule {
     pub const ENABLED: &'static EnabledSetting = &ENABLED;
 
     /// The settings have to be the ones of this module.
-    pub fn new(settings: impl SettingsSource) -> Self {
+    pub fn new(settings: impl ConfigurationSource) -> Self {
         Self {
             settings: Box::new(settings),
             problem: Mutex::default(),
@@ -138,15 +138,15 @@ impl Module for MailModule {
         generator.subschema_for::<MailDetails>()
     }
 
-    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
-        Some(&SETTINGS)
+    fn configuration(&self) -> Option<&'static ModuleSettings> {
+        Some(&CONFIGURATION)
     }
 
     fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
         Some(&ENABLED)
     }
 
-    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+    fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
         Some(&*self.settings)
     }
 
@@ -159,7 +159,7 @@ impl Module for MailModule {
     }
 
     /// Does not connect to the mail server, because the next email tells if it works.
-    async fn check_settings(&self, _old: &Settings, new: &Settings) -> Vec<Problem> {
+    async fn check_configuration(&self, _old: &Settings, new: &Settings) -> Vec<Problem> {
         if !ENABLED.is_on(new) {
             return Vec::new();
         }

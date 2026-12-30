@@ -36,7 +36,7 @@ const ALL: PageRequest = PageRequest {
 struct NoSettings;
 
 #[async_trait]
-impl SettingsSource for NoSettings {
+impl ConfigurationSource for NoSettings {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         Ok(Some(Settings::default()))
     }
@@ -82,7 +82,7 @@ impl UserDirectory for TestUsers {
 struct Switch(Arc<AtomicBool>);
 
 #[async_trait]
-impl SettingsSource for Switch {
+impl ConfigurationSource for Switch {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         let is_on = self.0.load(Ordering::Relaxed);
         Ok(is_on.then(Settings::default))

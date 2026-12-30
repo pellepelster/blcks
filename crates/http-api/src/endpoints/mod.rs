@@ -6,7 +6,7 @@ mod session;
 mod settings;
 
 pub(crate) use self::health::{HealthStatusResponse, ModuleHealthResponse, NodeResponse};
-pub(crate) use self::settings::{ModuleSettingsResponse, describe as describe_settings};
+pub(crate) use self::settings::{ConfigurationResponse, describe as describe_settings};
 
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ use blcks_endpoint::{Endpoint, Permission, Principal, Role, language_of};
 use blcks_module::{BoxError, Module, module_key, module_path};
 use blcks_module_settings::SettingsModule;
 
-use crate::constants::{ADMIN, APP_CODE_PATH, SESSION_PATH, SETTINGS_PATH};
+use crate::constants::{ADMIN, APP_CODE_PATH, CONFIGURATION_PATH, SESSION_PATH, SETTINGS_PATH};
 use crate::gate::{LoginEndpoint, ProtectedEndpoint};
 use crate::openapi;
 
@@ -53,8 +53,8 @@ impl Endpoints {
             // These two also answer while the module is turned off.
             let mut endpoints = Self::of_all_modules(&key);
             let can_be_off = module.enabled_setting().is_some();
-            if can_be_off || module.admin_settings().is_some() {
-                endpoints.add(Self::of_admin_settings(settings, module));
+            if can_be_off || module.configuration().is_some() {
+                endpoints.add(Self::of_configuration(settings, module));
             }
             if can_be_off {
                 own = own.only_while_on(module);
@@ -104,14 +104,14 @@ impl Endpoints {
         );
         let settings = Endpoint::new(
             Method::GET,
-            "/settings",
-            Permission::SettingsRead,
+            CONFIGURATION_PATH,
+            Permission::ConfigurationRead,
             settings::list,
             settings::describe_list,
         );
         let own_settings = Endpoint::new(
             Method::GET,
-            "/settings",
+            SETTINGS_PATH,
             Permission::OwnSettings,
             settings::list_own,
             settings::describe_list_own,
@@ -183,8 +183,8 @@ impl Endpoints {
         }
     }
 
-    fn of_admin_settings(all: &SettingsModule, module: &Arc<dyn Module>) -> Self {
-        use Permission::{SettingsRead, SettingsWrite};
+    fn of_configuration(all: &SettingsModule, module: &Arc<dyn Module>) -> Self {
+        use Permission::{ConfigurationRead, ConfigurationWrite};
         use settings::{describe_read, describe_write};
         let (module_type, id) = (module.module_type(), module.id());
         let store = all.of(module_type, id, module.enabled_setting());
@@ -198,16 +198,16 @@ impl Endpoints {
             protected: vec![
                 Endpoint::new(
                     Method::GET,
-                    SETTINGS_PATH,
-                    SettingsRead,
+                    CONFIGURATION_PATH,
+                    ConfigurationRead,
                     read,
                     describe_read,
                 )
                 .into(),
                 Endpoint::new(
                     Method::PUT,
-                    SETTINGS_PATH,
-                    SettingsWrite,
+                    CONFIGURATION_PATH,
+                    ConfigurationWrite,
                     write,
                     describe_write,
                 )

@@ -123,7 +123,7 @@ def test_module_9_a_user_logs_in_by_email(setup: Setup, browser: Browser) -> Non
         "/v1/settings",
     }
     assert status("/v1/session", token) == 200
-    for path in ("/v1/admin/health", "/v1/admin/settings", PATH, "/v1/cluster/admin/kv/a", "/v1/users/admin/health", "/v1/openrouter/admin/settings"):
+    for path in ("/v1/admin/health", "/v1/admin/configuration", PATH, "/v1/cluster/admin/kv/a", "/v1/users/admin/health", "/v1/openrouter/admin/configuration"):
         assert status(path, token) == 403, path
 
     page.get_by_role("button", name="Log out").click()

@@ -1,4 +1,8 @@
-<form class="card mb-3" [attr.aria-label]="'Settings: ' + module().name" (submit)="save($event)">
+<form
+  class="card mb-3"
+  [attr.aria-label]="('enabled' in module() ? 'Configuration: ' : 'Settings: ') + module().name"
+  (submit)="save($event)"
+>
   <div class="card-body">
     <p>{{ module().description }}</p>
 

@@ -10,8 +10,8 @@ export interface UserSettings {
   settings: Setting[];
 }
 
-/** What an administrator changes for everybody. The values are at `/v1/<path>/admin/settings`. */
-export interface ModuleSettings extends UserSettings {
+/** What an administrator changes for everybody. The values are at `/v1/<path>/admin/configuration`. */
+export interface ModuleConfiguration extends UserSettings {
   /** Turns the whole module on or off. Null if it is always on. */
   enabled: Setting | null;
 }

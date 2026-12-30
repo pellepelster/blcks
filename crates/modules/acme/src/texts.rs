@@ -1,4 +1,4 @@
-//! What is wrong with the settings, in all languages.
+//! What is wrong with the configuration, in all languages.
 
 blcks_problem::texts! {
     NO_DOMAIN = "acme.no_domain" ("domain"),

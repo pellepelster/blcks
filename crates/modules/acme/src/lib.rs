@@ -23,7 +23,7 @@ use std::{fmt, io};
 use async_trait::async_trait;
 use blcks_base::time_since_1970;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
-use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
+use blcks_module::{ConfigurationSource, EnabledSetting, ModuleSettings};
 use blcks_module_cluster::RaftClusterModule;
 use blcks_problem::{Language, Problem};
 use blcks_settings::Settings;
@@ -41,7 +41,7 @@ use self::constants::{INTERVAL, ORDER_TIMEOUT, RENEWAL_CHECK, RENEWAL_CHECK_TIME
 use self::domain::problem_of_domain;
 use self::model::{Account, AcmeDetails, Stored};
 pub use self::parameters::AcmeParameters;
-use self::settings::{DOMAIN, EMAIL, ENABLED, SETTINGS, TERMS, TEST_SERVER};
+use self::settings::{CONFIGURATION, DOMAIN, EMAIL, ENABLED, TERMS, TEST_SERVER};
 use self::state::State;
 
 /// Which certificate the cluster needs.
@@ -83,7 +83,7 @@ struct Renewal {
 }
 
 pub struct AcmeModule {
-    settings: Box<dyn SettingsSource>,
+    settings: Box<dyn ConfigurationSource>,
     state: State,
     authority: Box<dyn Authority>,
     server: Option<String>,
@@ -102,12 +102,12 @@ pub struct AcmeModule {
 impl AcmeModule {
     pub const TYPE: ModuleType = ModuleType::new("acme");
     pub const ENABLED: &'static EnabledSetting = &ENABLED;
-    pub const SETTINGS: &'static ModuleSettings = &SETTINGS;
+    pub const CONFIGURATION: &'static ModuleSettings = &CONFIGURATION;
 
     /// The settings have to be the ones of this module.
     pub fn new(
         cluster: &RaftClusterModule,
-        settings: impl SettingsSource,
+        settings: impl ConfigurationSource,
         AcmeParameters { server }: AcmeParameters,
     ) -> Result<Self, BoxError> {
         let url = server.as_ref().map(|server| server.url().to_string());
@@ -117,7 +117,7 @@ impl AcmeModule {
 
     fn with_authority(
         cluster: &RaftClusterModule,
-        settings: impl SettingsSource,
+        settings: impl ConfigurationSource,
         server: Option<String>,
         authority: impl Authority,
     ) -> Self {
@@ -401,19 +401,19 @@ impl Module for AcmeModule {
         generator.subschema_for::<AcmeDetails>()
     }
 
-    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
-        Some(&SETTINGS)
+    fn configuration(&self) -> Option<&'static ModuleSettings> {
+        Some(&CONFIGURATION)
     }
 
     fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
         Some(&ENABLED)
     }
 
-    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+    fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
         Some(&*self.settings)
     }
 
-    async fn check_settings(&self, _old: &Settings, new: &Settings) -> Vec<Problem> {
+    async fn check_configuration(&self, _old: &Settings, new: &Settings) -> Vec<Problem> {
         problems_of(new)
     }
 }

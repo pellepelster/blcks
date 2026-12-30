@@ -7,7 +7,7 @@ import { Health } from '../health/health';
 import { ModuleHealth } from '../module-health/module-health';
 import { PageHeader } from '../page-header/page-header';
 
-const SETTINGS = { id: 'settings', label: 'Settings' };
+const CONFIGURATION = { id: 'configuration', label: 'Configuration' };
 /** Only the module that has the users of the cluster. */
 const USERS = { id: 'users', label: 'Users' };
 const STATUS = { id: 'status', label: 'Status' };
@@ -29,7 +29,7 @@ export class Module {
   /** From the query of the page. */
   readonly tab = input<string>();
 
-  private readonly settings = viewChild(SettingsPanel);
+  private readonly configuration = viewChild(SettingsPanel);
 
   protected readonly key = computed(() => [this.type(), this.id()].filter(Boolean).join('.'));
   protected readonly module = computed(() =>
@@ -37,25 +37,25 @@ export class Module {
   );
   /** While the module is off, there is only the switch to turn it on (MODULE-8). */
   protected readonly off = computed(() => {
-    // The settings know a change first. The health is known before they are loaded.
-    const enabled = this.settings()?.enabled();
+    // The panel knows a change first. The health is known before it is loaded.
+    const enabled = this.configuration()?.enabled();
     return enabled === undefined ? !!this.module()?.off : !enabled;
   });
-  /** There is no tab for settings if the module has none. */
+  /** There is no tab for the configuration if the module has none. */
   protected readonly tabs = computed(() => [
     ...(this.hasUsers() ? [USERS] : []),
-    ...(this.settings()?.hasContent() ? [SETTINGS] : []),
+    ...(this.configuration()?.hasContent() ? [CONFIGURATION] : []),
     STATUS,
   ]);
   protected readonly hasUsers = computed(() => this.key() === 'users');
   /** The first one by default. Undefined until the tabs are known. */
   protected readonly shown = computed(() => {
-    if (this.settings()?.hasContent() === undefined) {
+    if (this.configuration()?.hasContent() === undefined) {
       return undefined;
     }
     const tabs = this.tabs();
-    if (this.off() && tabs.includes(SETTINGS)) {
-      return SETTINGS.id;
+    if (this.off() && tabs.includes(CONFIGURATION)) {
+      return CONFIGURATION.id;
     }
     return (tabs.find((tab) => tab.id === this.tab()) ?? tabs[0]).id;
   });

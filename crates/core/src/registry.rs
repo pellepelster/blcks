@@ -79,7 +79,7 @@ impl Registry {
     fn check<M: Module>(&self, new: &M) -> Result<(), BoxError> {
         let wrong = |error| format!("the settings of {} are wrong: {error}", new.name());
         check_descriptions(new).map_err(wrong)?;
-        if new.enabled_setting().is_some() && new.settings_source().is_none() {
+        if new.enabled_setting().is_some() && new.configuration_source().is_none() {
             return Err(format!("{} can not be turned off", new.name()).into());
         }
         let (module_type, id) = (new.module_type(), new.id());
@@ -202,7 +202,7 @@ mod tests {
 
     use async_trait::async_trait;
     use blcks_module::Progress;
-    use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
+    use blcks_module::{ConfigurationSource, EnabledSetting, ModuleSettings};
     use blcks_settings::{Setting, SettingType, Settings};
     use schemars::{Schema, SchemaGenerator};
     use tokio::time::timeout;
@@ -232,7 +232,7 @@ mod tests {
     static SWITCHED: EnabledSetting = EnabledSetting::new("", "", true);
 
     #[async_trait]
-    impl SettingsSource for Behavior {
+    impl ConfigurationSource for Behavior {
         async fn settings(&self) -> Result<Option<Settings>, BoxError> {
             match self {
                 HasDamagedSettings => Err("private".into()),
@@ -291,7 +291,7 @@ mod tests {
             generator.subschema_for::<String>()
         }
 
-        fn admin_settings(&self) -> Option<&'static ModuleSettings> {
+        fn configuration(&self) -> Option<&'static ModuleSettings> {
             static SWITCH: Setting =
                 Setting::new("a", "", "", SettingType::Switch { default: true });
             static WRONG: ModuleSettings = ModuleSettings {
@@ -308,7 +308,7 @@ mod tests {
             }
         }
 
-        fn settings_source(&self) -> Option<&dyn SettingsSource> {
+        fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
             match self.behavior {
                 IsOff | IsOn | HasDamagedSettings => Some(&self.behavior),
                 _ => None,

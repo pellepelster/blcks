@@ -407,19 +407,19 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
         let deleted = [
-            "modules/first/default/user-settings/u1",
-            "modules/second/other/user-settings/u1",
+            "modules/first/default/settings/u1",
+            "modules/second/other/settings/u1",
             "modules/first/default/other/u1",
             "modules/first/default/other/u1/a",
         ];
         let kept = [
-            "modules/first/default",
-            "modules/first/default/user-settings",
-            "modules/first/default/user-settings/u11",
-            "modules/first/default/user-settings/u2/u1",
+            "modules/first/default/configuration",
+            "modules/first/default/settings",
+            "modules/first/default/settings/u11",
+            "modules/first/default/settings/u2/u1",
             "modules/first/default/u1",
-            "modules/user-settings/u1",
-            "other/first/default/user-settings/u1",
+            "modules/settings/u1",
+            "other/first/default/settings/u1",
         ];
         for key in deleted.iter().chain(&kept) {
             pairs.set(key.to_string(), "{}".to_string()).await.unwrap();

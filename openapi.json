@@ -324,18 +324,18 @@
         ]
       }
     },
-    "/v1/admin/settings": {
+    "/v1/admin/configuration": {
       "get": {
         "summary": "What an administrator can change while the nodes run, without the values",
         "responses": {
           "200": {
-            "description": "The settings of all modules that have some.",
+            "description": "The configuration of all modules that have one.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ModuleSettingsResponse"
+                    "$ref": "#/components/schemas/ConfigurationResponse"
                   }
                 }
               }
@@ -641,7 +641,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid UTF-8, or the key belongs to the settings.",
+            "description": "The request is not valid UTF-8, or the key belongs to a module.",
             "content": {
               "application/json": {
                 "schema": {
@@ -736,7 +736,7 @@
             "description": "A majority of the voting nodes has stored the change."
           },
           "400": {
-            "description": "The request is not valid UTF-8, or the key belongs to the settings.",
+            "description": "The request is not valid UTF-8, or the key belongs to a module.",
             "content": {
               "application/json": {
                 "schema": {
@@ -831,7 +831,7 @@
             "description": "A majority of the voting nodes has stored the change."
           },
           "400": {
-            "description": "The request is not valid UTF-8, or the key belongs to the settings.",
+            "description": "The request is not valid UTF-8, or the key belongs to a module.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1016,9 +1016,9 @@
         ]
       }
     },
-    "/v1/openrouter/admin/settings": {
+    "/v1/openrouter/admin/configuration": {
       "get": {
-        "summary": "The admin settings of the module. They can be older than the ones of other nodes",
+        "summary": "The configuration of the module. It can be older than the one of other nodes",
         "responses": {
           "200": {
             "description": "",
@@ -1078,7 +1078,7 @@
         ]
       },
       "put": {
-        "summary": "Changes some admin settings of the module on all nodes",
+        "summary": "Changes a part of the configuration of the module on all nodes",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1705,9 +1705,9 @@
         ]
       }
     },
-    "/v1/acme/admin/settings": {
+    "/v1/acme/admin/configuration": {
       "get": {
-        "summary": "The admin settings of the module. They can be older than the ones of other nodes",
+        "summary": "The configuration of the module. It can be older than the one of other nodes",
         "responses": {
           "200": {
             "description": "",
@@ -1767,7 +1767,7 @@
         ]
       },
       "put": {
-        "summary": "Changes some admin settings of the module on all nodes",
+        "summary": "Changes a part of the configuration of the module on all nodes",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1956,9 +1956,9 @@
         ]
       }
     },
-    "/v1/mail/admin/settings": {
+    "/v1/mail/admin/configuration": {
       "get": {
-        "summary": "The admin settings of the module. They can be older than the ones of other nodes",
+        "summary": "The configuration of the module. It can be older than the one of other nodes",
         "responses": {
           "200": {
             "description": "",
@@ -2018,7 +2018,7 @@
         ]
       },
       "put": {
-        "summary": "Changes some admin settings of the module on all nodes",
+        "summary": "Changes a part of the configuration of the module on all nodes",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2207,9 +2207,9 @@
         ]
       }
     },
-    "/v1/grocery/admin/settings": {
+    "/v1/grocery/admin/configuration": {
       "get": {
-        "summary": "The admin settings of the module. They can be older than the ones of other nodes",
+        "summary": "The configuration of the module. It can be older than the one of other nodes",
         "responses": {
           "200": {
             "description": "",
@@ -2269,7 +2269,7 @@
         ]
       },
       "put": {
-        "summary": "Changes some admin settings of the module on all nodes",
+        "summary": "Changes a part of the configuration of the module on all nodes",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6045,9 +6045,9 @@
         ]
       }
     },
-    "/v1/login/email/admin/settings": {
+    "/v1/login/email/admin/configuration": {
       "get": {
-        "summary": "The admin settings of the module. They can be older than the ones of other nodes",
+        "summary": "The configuration of the module. It can be older than the one of other nodes",
         "responses": {
           "200": {
             "description": "",
@@ -6107,7 +6107,7 @@
         ]
       },
       "put": {
-        "summary": "Changes some admin settings of the module on all nodes",
+        "summary": "Changes a part of the configuration of the module on all nodes",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6781,6 +6781,52 @@
           "term",
           "last_applied",
           "members"
+        ]
+      },
+      "ConfigurationResponse": {
+        "description": "The configuration that a module has, without the values.",
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Turns the whole module on or off. Null if the module is always on.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "description": "The key of the module.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The values are at `/v1/<path>/admin/configuration`.",
+            "type": "string"
+          },
+          "settings": {
+            "description": "All others.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "name",
+          "description",
+          "enabled",
+          "settings"
         ]
       },
       "ConnectionHealth": {
@@ -7558,52 +7604,6 @@
           "enabled",
           "status",
           "details"
-        ]
-      },
-      "ModuleSettingsResponse": {
-        "description": "The settings that a module has, without their values.",
-        "type": "object",
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "enabled": {
-            "description": "Turns the whole module on or off. Null if the module is always on.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SettingResponse"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "id": {
-            "description": "The key of the module.",
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "path": {
-            "description": "The values are at `/v1/<path>/admin/settings`.",
-            "type": "string"
-          },
-          "settings": {
-            "description": "All others.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SettingResponse"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "path",
-          "name",
-          "description",
-          "enabled",
-          "settings"
         ]
       },
       "NetworkHealth": {

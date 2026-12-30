@@ -5,14 +5,14 @@ import { ApiError, apiErrors } from '@blcks/errors';
 import { Observable } from 'rxjs';
 
 import {
-  ModuleSettings,
+  ModuleConfiguration,
   Setting,
   SettingValue,
   SettingValues,
   UserSettings,
 } from './module-settings';
 
-/** The admin settings of a module, or the ones that the user has for it. The form only depends on what the module describes. */
+/** The configuration of a module, or the settings that the user has for it. The form only depends on what the module describes. */
 @Component({
   selector: 'blcks-settings-form',
   templateUrl: './settings-form.html',
@@ -22,7 +22,7 @@ export class SettingsForm implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly module = input.required<ModuleSettings | UserSettings>();
+  readonly module = input.required<ModuleConfiguration | UserSettings>();
   /** Turns the whole module on or off. A user can not do this. */
   protected readonly offSwitch = computed(() => {
     const module = this.module();
@@ -61,7 +61,7 @@ export class SettingsForm implements OnInit {
 
   private readonly url = computed(() => {
     const module = this.module();
-    return `/v1/${module.path}/${'enabled' in module ? 'admin/' : ''}settings`;
+    return `/v1/${module.path}/${'enabled' in module ? 'admin/configuration' : 'settings'}`;
   });
 
   ngOnInit(): void {

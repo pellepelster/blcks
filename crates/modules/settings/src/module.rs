@@ -1,25 +1,26 @@
-//! Stores the admin settings of one module on all nodes (MODULE-6, SETTINGS-1).
+//! Stores the configuration of one module on all nodes (MODULE-6, SETTINGS-1).
 
 use std::collections::BTreeMap;
 use std::io;
 
 use async_trait::async_trait;
-use blcks_module::{BoxError, EnabledSetting, ModuleId, ModuleType, SettingsSource};
-use blcks_module_cluster::keys::{OLD_SETTINGS_PREFIX, key_of};
+use blcks_module::{BoxError, ConfigurationSource, EnabledSetting, ModuleId, ModuleType};
+use blcks_module_cluster::keys::key_of;
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, SettingName, Settings};
 use serde_json::Value;
 
+use crate::constants::CONFIGURATION;
 use crate::store::{SettingsStore, unless_damaged};
 
 /// The settings of one module, and no others. Reads the values as this node knows them, which can lag behind
 /// the leader. A change returns once a majority has stored it.
-pub struct ModuleSettingsStore {
+pub struct ConfigurationStore {
     store: SettingsStore,
-    /// Where the settings are stored, like the directory of the module (SETTINGS-1).
+    /// Like the directory of the module, the off switch is below it (SETTINGS-1).
     key: String,
-    /// Where older versions stored them.
-    old_key: String,
+    /// Where all others are stored together.
+    object_key: String,
     /// `None` if the module is always on.
     enabled: Option<&'static EnabledSetting>,
 }
@@ -33,24 +34,25 @@ pub enum SaveError {
     PartlySaved(WriteError),
 }
 
-impl ModuleSettingsStore {
+impl ConfigurationStore {
     pub(crate) fn new(
         store: KeyValueStore,
         module_type: ModuleType,
         id: ModuleId,
         enabled: Option<&'static EnabledSetting>,
     ) -> Self {
+        let key = key_of(module_type, id);
         Self {
             store: SettingsStore::new(store),
-            key: key_of(module_type, id),
-            old_key: format!("{OLD_SETTINGS_PREFIX}{module_type}"),
+            object_key: format!("{key}/{CONFIGURATION}"),
+            key,
             enabled,
         }
     }
 
     /// All settings, also while the module is turned off.
     pub async fn get(&self) -> io::Result<Settings> {
-        let values = self.store.get_object(&self.key).await?;
+        let values = self.store.get_object(&self.object_key).await?;
         let enabled = self.store.get(&self.key, &EnabledSetting::NAME).await?;
         Ok(settings_of(values, enabled))
     }
@@ -58,7 +60,7 @@ impl ModuleSettingsStore {
     /// The same, but damaged settings have their defaults, so that an administrator can save them again. Only
     /// to show and change them: a module must not run with them.
     pub async fn get_to_change(&self) -> io::Result<Settings> {
-        let values = unless_damaged(self.store.get_object(&self.key).await)?;
+        let values = unless_damaged(self.store.get_object(&self.object_key).await)?;
         let enabled = self.store.get(&self.key, &EnabledSetting::NAME).await;
         Ok(settings_of(values, unless_damaged(enabled)?))
     }
@@ -73,7 +75,7 @@ impl ModuleSettingsStore {
             let stored = value.iter().map(|value| (name.clone(), value.clone()));
             let on = self.is_on_with(&Settings::new(stored.collect()));
             let set_enabled = self.store.set(&self.key, &name, value);
-            let set_others = self.store.set_object(&self.key, &others);
+            let set_others = self.store.set_object(&self.object_key, &others);
             if on {
                 set_others.await.map_err(NotSaved)?;
                 let saved = set_enabled.await;
@@ -87,11 +89,9 @@ impl ModuleSettingsStore {
                 set_others.await.map_err(PartlySaved)?;
             }
         } else {
-            let saved = self.store.set_object(&self.key, &others).await;
+            let saved = self.store.set_object(&self.object_key, &others).await;
             saved.map_err(NotSaved)?;
         }
-        // The new settings are already saved, so the next change tries it again if this fails.
-        let _ = self.store.delete_object(&self.old_key).await;
         Ok(())
     }
 
@@ -107,7 +107,7 @@ fn settings_of(mut values: BTreeMap<SettingName, Value>, enabled: Option<Value>)
 
 /// Lets a module read its settings, but not change them.
 #[async_trait]
-impl SettingsSource for ModuleSettingsStore {
+impl ConfigurationSource for ConfigurationStore {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         let settings = self.get().await?;
         Ok(self.is_on_with(&settings).then_some(settings))
@@ -151,15 +151,15 @@ mod tests {
         Setting::new(name, "", "", setting_type)
     }
 
-    fn of(pairs: &KeyValueStore, module_type: ModuleType, id: ModuleId) -> ModuleSettingsStore {
-        ModuleSettingsStore::new(pairs.clone(), module_type, id, Some(&ON))
+    fn of(pairs: &KeyValueStore, module_type: ModuleType, id: ModuleId) -> ConfigurationStore {
+        ConfigurationStore::new(pairs.clone(), module_type, id, Some(&ON))
     }
 
     fn changes(values: Value) -> SettingChanges {
         accept(&[ON.setting(), &KEY, &NAME], values.as_object().unwrap()).0
     }
 
-    async fn save(store: &ModuleSettingsStore, values: Value) -> Result<(), SaveError> {
+    async fn save(store: &ConfigurationStore, values: Value) -> Result<(), SaveError> {
         store.set(&changes(values)).await
     }
 
@@ -177,7 +177,10 @@ mod tests {
         let settings = own.settings().await.unwrap().unwrap();
         assert_eq!(settings.text(&KEY) + &settings.text(&NAME), "kn");
         let object = json!({ "key": "k", "name": "n" }).to_string();
-        assert_eq!(get("modules/first/default").await.unwrap(), object);
+        assert_eq!(
+            get("modules/first/default/configuration").await.unwrap(),
+            object
+        );
         assert_eq!(get("modules/first/default/enabled").await.unwrap(), "true");
         for (module_type, id) in [(FIRST, OTHER), (SECOND, ModuleId::DEFAULT), (SECOND, OTHER)] {
             let other = of(&pairs, module_type, id);
@@ -189,14 +192,20 @@ mod tests {
         let values = json!({ "enabled": true, "key": "o" });
         save(&other, values).await.unwrap();
         let object = json!({ "key": "o" }).to_string();
-        assert_eq!(get("modules/first/other").await.unwrap(), object);
+        assert_eq!(
+            get("modules/first/other/configuration").await.unwrap(),
+            object
+        );
         assert_eq!(get("modules/first/other/enabled").await.unwrap(), "true");
 
         // The default is not stored.
         let values = json!({ "enabled": false, "key": "" });
         save(&own, values).await.unwrap();
         let object = json!({ "name": "n" }).to_string();
-        assert_eq!(get("modules/first/default").await.unwrap(), object);
+        assert_eq!(
+            get("modules/first/default/configuration").await.unwrap(),
+            object
+        );
         assert_eq!(get("modules/first/default/enabled").await, None);
         // An administrator still sees them, but the module does not.
         assert_eq!(own.get().await.unwrap().text(&NAME), "n");
@@ -208,30 +217,11 @@ mod tests {
     async fn module_8_a_module_without_an_off_switch_is_on() {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
-        let store = ModuleSettingsStore::new(pairs, FIRST, ModuleId::DEFAULT, None);
+        let store = ConfigurationStore::new(pairs, FIRST, ModuleId::DEFAULT, None);
         assert!(store.is_on().await.unwrap() && store.settings().await.unwrap().is_some());
         save(&store, json!({ "key": "k" })).await.unwrap();
         let settings = store.settings().await.unwrap().unwrap();
         assert_eq!(settings.text(&KEY), "k");
-    }
-
-    /// The value of an older version has secrets that nothing uses any more.
-    #[tokio::test]
-    async fn the_first_save_deletes_what_older_versions_stored() {
-        let directory = TempDir::new().unwrap();
-        let pairs = start(&directory).await;
-        for key in ["settings/first", "settings/second"] {
-            let old = json!({ "enabled": true, "key": "k" }).to_string();
-            pairs.set(key.to_string(), old).await.unwrap();
-        }
-        let store = of(&pairs, FIRST, ModuleId::DEFAULT);
-        let settings = store.get().await.unwrap();
-        assert!(!ON.is_on(&settings) && settings.text(&KEY).is_empty());
-
-        save(&store, json!({ "key": "new" })).await.unwrap();
-        let get = async |key: &str| pairs.get(key.to_string()).await.unwrap();
-        assert_eq!(get("settings/first").await, None);
-        assert!(get("settings/second").await.is_some());
     }
 
     /// The object of one module and the individual setting of another one never have the same key.
@@ -275,7 +265,10 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
         let store = of(&pairs, FIRST, ModuleId::DEFAULT);
-        for key in ["modules/first/default", "modules/first/default/enabled"] {
+        for key in [
+            "modules/first/default/configuration",
+            "modules/first/default/enabled",
+        ] {
             pairs
                 .set(key.to_string(), "private".to_string())
                 .await

@@ -21,10 +21,10 @@ use blcks_core::Registry;
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
 use blcks_endpoint::{Endpoint, Permission, Principal, Role};
+use blcks_module::{ConfigurationSource, EnabledSetting, ModuleSettings};
 use blcks_module::{
     ControllerDataDirectory, Health, HealthStatus, ModuleGroup, ModuleId, ModuleType,
 };
-use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::testing;
 use blcks_module_users::UsersModule;
 use blcks_problem::{Problem, Text};
@@ -71,7 +71,7 @@ struct TestModule {
     token: &'static str,
     settings: bool,
     endpoints: bool,
-    source: Option<&'static dyn SettingsSource>,
+    source: Option<&'static dyn ConfigurationSource>,
 }
 
 const TEST: TestModule = TestModule {
@@ -95,7 +95,7 @@ static KEY: Setting = Setting::new(
         secret: true,
     },
 );
-static SETTINGS: ModuleSettings = ModuleSettings {
+static CONFIGURATION: ModuleSettings = ModuleSettings {
     description: "A test.",
     settings: &[&KEY],
 };
@@ -223,8 +223,8 @@ impl Module for TestModule {
         ["/a", "/{b}/c"].map(endpoint).into()
     }
 
-    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
-        self.settings.then_some(&SETTINGS)
+    fn configuration(&self) -> Option<&'static ModuleSettings> {
+        self.settings.then_some(&CONFIGURATION)
     }
 
     fn user_settings(&self) -> Option<&'static ModuleSettings> {
@@ -235,11 +235,11 @@ impl Module for TestModule {
         self.settings.then_some(&ON)
     }
 
-    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+    fn configuration_source(&self) -> Option<&dyn ConfigurationSource> {
         self.source
     }
 
-    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
+    async fn check_configuration(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
         if ON.is_on(new) && !ON.is_on(old) && new.text(&KEY).is_empty() {
             return vec![Problem::from(&NEEDED), (&AGAIN).into()];
         }
@@ -718,8 +718,8 @@ async fn module_5_all_paths_name_their_module() {
     paths.dedup();
     let expected = [
         // The only ones without a module.
+        "/admin/configuration",
         "/admin/health",
-        "/admin/settings",
         "/cluster/admin/health",
         "/cluster/admin/kv/{key}",
         "/cluster/admin/status",
@@ -732,8 +732,8 @@ async fn module_5_all_paths_name_their_module() {
         "/logins",
         "/logins/app",
         "/module-settings/admin/health",
+        "/other/second/admin/configuration",
         "/other/second/admin/health",
-        "/other/second/admin/settings",
         "/other/second/settings",
         "/session",
         "/session/app",
@@ -1120,7 +1120,7 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
         let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         (status, String::from_utf8(content.to_vec()).unwrap())
     };
-    let described = request(Method::GET, "/v1/admin/settings", Value::Null)
+    let described = request(Method::GET, "/v1/admin/configuration", Value::Null)
         .await
         .1;
     let expected = json!([{
@@ -1149,7 +1149,7 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
     }]);
     assert_eq!(serde_json::from_str::<Value>(&described).unwrap(), expected);
 
-    const PATH: &str = "/v1/other/admin/settings";
+    const PATH: &str = "/v1/other/admin/configuration";
     let values = |on: bool, key: bool| {
         // In the order of the response.
         let expected = format!(r#"{{"values":{{"enabled":{on}}},"secrets":{{"key":{key}}}}}"#);
@@ -1224,9 +1224,8 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
     assert_eq!(unknown.0, StatusCode::BAD_REQUEST);
 
     for path in [
-        "modules%2Fother%2Fdefault",
+        "modules%2Fother%2Fdefault%2Fconfiguration",
         "modules%2Fother%2Fdefault%2Fenabled",
-        "settings%2Fother",
     ] {
         let path = format!("/v1/cluster/admin/kv/{path}");
         for method in [Method::GET, Method::PUT, Method::DELETE] {
@@ -1280,10 +1279,14 @@ async fn settings_2_each_user_has_own_settings() {
     let mut attempts = 0;
     let on = json!({ "enabled": true, "key": "k" });
     // There is no leader at first.
-    while request(TOKEN, Method::PUT, "/v1/other/admin/settings", on.clone())
-        .await
-        .0
-        != StatusCode::OK
+    while request(
+        TOKEN,
+        Method::PUT,
+        "/v1/other/admin/configuration",
+        on.clone(),
+    )
+    .await
+    .0 != StatusCode::OK
     {
         attempts += 1;
         assert!(attempts < 100);
@@ -1322,7 +1325,7 @@ async fn settings_2_each_user_has_own_settings() {
     let (status, problem) = change(ANNA, json!({ "ai": 1 })).await;
     let expected = one(400, "api.setting_not_a_switch", Some("ai"));
     assert_eq!(codes(status, &problem), expected);
-    // An admin setting can not be changed as if it was an own one.
+    // The configuration can not be changed as if it was an own setting.
     for name in ["key", "enabled"] {
         let (status, _) = change(ANNA, json!({ name: true })).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{name}");
@@ -1415,7 +1418,7 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
     let change = async |values: Value| {
         let request = Request::builder()
             .method(Method::PUT)
-            .uri("/v1/other/admin/settings")
+            .uri("/v1/other/admin/configuration")
             .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(json!({ "values": values }).to_string()));
@@ -1468,7 +1471,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     let content = &conflict("/v1/other/second/a")["content"];
     let schema = &content["application/json"]["schema"];
     assert_eq!(schema["$ref"], "#/components/schemas/ApiErrorResponse");
-    assert!(conflict("/v1/other/second/admin/settings").is_null());
+    assert!(conflict("/v1/other/second/admin/configuration").is_null());
     let health =
         &openapi["components"]["schemas"]["other.second.ModuleHealthResponse"]["properties"];
     assert_eq!(health["enabled"]["type"], json!(["boolean", "null"]));
@@ -1504,7 +1507,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
                 assert_eq!(codes(found.0, &content), one(409, "api.module_off", None));
             }
         }
-        assert_eq!(get("admin/settings").await.0, StatusCode::OK);
+        assert_eq!(get("admin/configuration").await.0, StatusCode::OK);
         let (status, health) = get("admin/health").await;
         assert_eq!(status, StatusCode::OK);
         let health: Value = serde_json::from_str(&health).unwrap();

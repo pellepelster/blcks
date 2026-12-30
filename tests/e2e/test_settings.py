@@ -11,7 +11,7 @@ from cluster import ADMIN_TOKEN, Cluster, Node, eventually
 from openapi import error_codes
 from web_app import Setup, expect_logged_in
 
-PATH = "/v1/openrouter/admin/settings"
+PATH = "/v1/openrouter/admin/configuration"
 
 
 def read(node: Node) -> dict:
@@ -53,7 +53,7 @@ def test_settings_are_the_same_on_all_nodes(cluster: Cluster) -> None:
     assert (status, error_codes(content)) == (502, ["openrouter.api_key_not_checked"]), content
     check()
     for node in nodes:
-        assert node.request("GET", "/v1/cluster/admin/kv/settings%2Fopenrouter")[0] == 400
+        assert node.request("GET", "/v1/cluster/admin/kv/modules%2Fopenrouter%2Fdefault%2Fconfiguration")[0] == 400
         assert "private-key" not in node.request("GET", "/v1/admin/health")[1]
     openrouter = json.loads(nodes[0].request("GET", "/v1/openrouter/admin/health")[1])
     assert (openrouter["enabled"], openrouter["status"]) == (False, "healthy")
@@ -74,7 +74,7 @@ def test_module_7_pages_of_modules(setup: Setup, browser: Browser) -> None:
     for name in ["Admin token", "Cluster", "Email", "Node data"]:
         entries.filter(has_text=name).click()
         expect(page.get_by_role("heading", level=1)).to_have_text(name)
-        expect(tabs).to_have_text(["Settings", "Status"] if name == "Email" else ["Status"])
+        expect(tabs).to_have_text(["Configuration", "Status"] if name == "Email" else ["Status"])
         tabs.filter(has_text="Status").click()
         expect(page.get_by_role("region", name="Status").get_by_text("healthy")).to_have_count(1)
     # The open tab is a part of the address.
@@ -95,7 +95,7 @@ def test_module_8_page_of_a_module_that_is_off(setup: Setup, browser: Browser) -
     entry = page.get_by_role("navigation", name="Modules").get_by_role("link", name="OpenRouter")
     expect(entry).to_contain_text("off")
     entry.click()
-    form = page.get_by_role("form", name="Settings: OpenRouter")
+    form = page.get_by_role("form", name="Configuration: OpenRouter")
     switch = form.get_by_role("switch", name="Use OpenRouter")
     key, save = form.get_by_label("API key", exact=True), form.get_by_role("button", name="Save")
     expect(switch).not_to_be_checked()
