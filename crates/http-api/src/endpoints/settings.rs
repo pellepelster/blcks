@@ -17,9 +17,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{ApiError, key_value};
+use super::{ApiError, key_value, unexpected};
 use crate::ApiState;
-use crate::openapi::text;
+use crate::openapi::{json_errors, text, unexpected_error};
 
 /// The settings that a module has, without their values.
 #[derive(Clone, Serialize, JsonSchema)]
@@ -75,9 +75,7 @@ pub(super) async fn list_own(
         let Some(settings) = module.user_settings() else {
             continue;
         };
-        let is_on = is_enabled(&**module).await;
-        let is_on =
-            is_on.map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        let is_on = is_enabled(&**module).await.map_err(unexpected)?;
         if is_on != Some(false) {
             all.push(DescribedUserSettings {
                 id: module_key(&**module),
@@ -97,7 +95,7 @@ pub(super) fn describe_list_own(operation: TransformOperation<'_>) -> TransformO
         .response_with::<200, Json<Vec<DescribedUserSettings>>, _>(|response| {
             response.description("The settings of all modules that have some and are turned on.")
         });
-    text::<500>(operation, "The reason of an unexpected error.")
+    unexpected_error(operation)
 }
 
 /// Several people can have the credentials, and would change the settings of each other.
@@ -119,7 +117,7 @@ pub(super) async fn read_own(
 pub(super) fn describe_read_own(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let summary = "The own settings for the module. They can be older than the ones of other nodes";
     let operation = operation.summary(summary);
-    text::<500>(operation, "The reason of an unexpected error.")
+    unexpected_error(operation)
 }
 
 pub(super) async fn write_own(
@@ -157,8 +155,7 @@ async fn load_own(store: &UserSettingsStore, principal: &Principal) -> Result<Se
     let Some(account) = principal.account() else {
         return Ok(Settings::default());
     };
-    let settings = store.get(account).await;
-    settings.map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
+    store.get_to_change(account).await.map_err(unexpected)
 }
 
 fn invalid(problems: Vec<String>) -> ApiError {
@@ -234,7 +231,7 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
     let summary =
         "The admin settings of the module. They can be older than the ones of other nodes";
     let operation = operation.summary(summary);
-    text::<500>(operation, "The reason of an unexpected error.")
+    unexpected_error(operation)
 }
 
 pub(super) async fn write(
@@ -290,23 +287,19 @@ fn describe_change(operation: TransformOperation<'_>) -> TransformOperation<'_> 
     let mut operation = operation.response_with::<200, Json<SettingsAnswer>, _>(|response| {
         response.description("All settings after the change, which a majority has stored.")
     });
-    operation = text::<400>(operation, "The content is no JSON.");
     operation = text::<409>(
         operation,
         "Others changed the settings at the same time. Nothing was changed.",
     );
-    operation = text::<413>(operation, "The content is too large.");
-    operation = text::<415>(operation, "The type of the content is not JSON.");
-    operation = text::<422>(
+    operation = json_errors(
         operation,
         "What is wrong with the values, one line for each problem. Nothing was changed.",
     );
-    text::<500>(operation, "The reason of an unexpected error.")
+    unexpected_error(operation)
 }
 
 async fn load(store: &ModuleSettingsStore) -> Result<Settings, ApiError> {
-    let settings = store.get().await;
-    settings.map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
+    store.get_to_change().await.map_err(unexpected)
 }
 
 #[cfg(test)]

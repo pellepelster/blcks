@@ -119,7 +119,7 @@ def log_in(setup: Setup, address: str) -> Client:
     return Client(setup, token["token"])
 
 
-def test_session_1_an_app_session_ends_when_the_user_is_signed_out(setup: Setup) -> None:
+def test_security_1_an_app_session_ends_when_the_user_is_signed_out(setup: Setup) -> None:
     setup.start(grocery=True)
     user = add_user(setup, ANNA)
     admin = Client(setup, ADMIN_TOKEN)

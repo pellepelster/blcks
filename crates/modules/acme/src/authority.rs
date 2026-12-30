@@ -1,7 +1,6 @@
 //! Talks to the server that issues the certificates.
 
 use std::path::Path;
-use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -12,7 +11,6 @@ use instant_acme::{
     Account, AccountCredentials, AuthorizationStatus, CertificateIdentifier, ChallengeType, Error,
     HttpClient, Identifier, LetsEncrypt, NewAccount, NewOrder, Order, OrderStatus, RetryPolicy,
 };
-use rustls::crypto::ring;
 use rustls::pki_types::CertificateDer;
 use rustls::pki_types::pem::PemObject;
 use rustls::{ClientConfig, RootCertStore};
@@ -38,6 +36,20 @@ pub(crate) struct Issued {
     pub(crate) private_key: String,
 }
 
+/// Why there is no certificate.
+#[derive(Debug)]
+pub(crate) enum OrderError {
+    /// The server does not accept the account anymore, or its credentials are damaged. A new one can work.
+    Account(BoxError),
+    Failed(BoxError),
+}
+
+impl<E: Into<BoxError>> From<E> for OrderError {
+    fn from(error: E) -> Self {
+        Self::Failed(error.into())
+    }
+}
+
 /// A server that issues certificates. The errors are shown to administrators, so they contain no secrets.
 #[async_trait]
 pub(crate) trait Authority: Send + Sync + 'static {
@@ -49,7 +61,7 @@ pub(crate) trait Authority: Send + Sync + 'static {
         credentials: &str,
         domain: &str,
         proofs: &dyn Proofs,
-    ) -> Result<Issued, BoxError>;
+    ) -> Result<Issued, OrderError>;
 
     /// When the server wants the certificate to be renewed, in seconds since 1970. `None` if it does not tell
     /// it.
@@ -99,21 +111,20 @@ pub(crate) struct AcmeClient(ClientConfig);
 
 impl AcmeClient {
     pub(crate) fn new(server: Option<AcmeServer>) -> Result<Self, InvalidServer> {
-        let mut roots = RootCertStore::empty();
-        match server {
-            Some(server) => roots
-                .add(server.root)
-                .map_err(|error| InvalidServer(format!("the certificate is wrong: {error}")))?,
-            None => roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned()),
-        }
-        // The same as for all other connections, so that the program contains only one.
-        #[allow(deprecated)]
-        let provider = Arc::new(ring::default_provider());
-        let config = ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .map_err(|error| InvalidServer(error.to_string()))?;
-        let config = config.with_root_certificates(roots).with_no_client_auth();
-        Ok(Self(config))
+        let roots = match server {
+            Some(server) => {
+                let mut roots = RootCertStore::empty();
+                roots
+                    .add(server.root)
+                    .map_err(|error| InvalidServer(format!("the certificate is wrong: {error}")))?;
+                roots
+            }
+            None => blcks_tls::web_roots(),
+        };
+        let config = blcks_tls::client_config(roots);
+        Ok(Self(
+            config.map_err(|error| InvalidServer(error.to_string()))?,
+        ))
     }
 
     fn client(&self) -> Box<dyn HttpClient> {
@@ -125,11 +136,17 @@ impl AcmeClient {
         Box::new(Client::builder(TokioExecutor::new()).build::<_, _>(connector))
     }
 
-    async fn account(&self, credentials: &str) -> Result<Account, BoxError> {
+    async fn account(&self, credentials: &str) -> Result<Account, OrderError> {
+        // The error could contain a part of the key.
+        let damaged = || OrderError::Account("the stored account is damaged".into());
         let credentials: AccountCredentials =
-            serde_json::from_str(credentials).map_err(|_| "the stored account is damaged")?;
+            serde_json::from_str(credentials).map_err(|_| damaged())?;
         let builder = Account::builder_with_http(self.client());
-        Ok(builder.from_credentials(credentials).await?)
+        let account = builder.from_credentials(credentials).await;
+        account.map_err(|error| match error {
+            Error::KeyRejected | Error::Crypto => damaged(),
+            error => error.into(),
+        })
     }
 }
 
@@ -158,10 +175,17 @@ impl Authority for AcmeClient {
         credentials: &str,
         domain: &str,
         proofs: &dyn Proofs,
-    ) -> Result<Issued, BoxError> {
+    ) -> Result<Issued, OrderError> {
         let account = self.account(credentials).await?;
         let domains = [Identifier::Dns(domain.to_string())];
-        let mut order = account.new_order(&NewOrder::new(&domains)).await?;
+        let order = account.new_order(&NewOrder::new(&domains)).await;
+        let mut order = order.map_err(|error| {
+            if is_about_account(&error) {
+                OrderError::Account(error.into())
+            } else {
+                error.into()
+            }
+        })?;
         let mut authorizations = order.authorizations();
         while let Some(authorization) = authorizations.next().await {
             let mut authorization = authorization?;
@@ -176,14 +200,14 @@ impl Authority for AcmeClient {
             challenge.set_ready().await?;
         }
         let not_ready: BoxError = match order.poll_ready(&RETRIES).await {
-            Ok(OrderStatus::Ready) => return finish(order).await,
+            Ok(OrderStatus::Ready) => return Ok(finish(order).await?),
             Ok(_) => "the server did not accept the order".into(),
             // Some servers also tell the problem of the domain as an error of the order.
             Err(error @ Error::Api(_)) => error.into(),
             Err(error) => return Err(error.into()),
         };
         let problem = problem_of(&mut order).await;
-        Err(problem.map_or(not_ready, Into::into))
+        Err(OrderError::Failed(problem.map_or(not_ready, Into::into)))
     }
 
     async fn renewal(&self, credentials: &str, chain: &str) -> Option<u64> {
@@ -198,6 +222,17 @@ impl Authority for AcmeClient {
             .try_into()
             .ok()
     }
+}
+
+/// Whether a new order was refused because the server does not know the account, or has deactivated it.
+fn is_about_account(error: &Error) -> bool {
+    let Error::Api(problem) = error else {
+        return false;
+    };
+    let kind = problem.r#type.as_deref().unwrap_or_default();
+    ["accountDoesNotExist", "unauthorized"]
+        .iter()
+        .any(|name| kind.strip_prefix("urn:ietf:params:acme:error:") == Some(name))
 }
 
 /// Gets the certificate after the server has accepted the domain.
@@ -223,4 +258,43 @@ async fn problem_of(order: &mut Order) -> Option<String> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use instant_acme::Problem;
+
+    use super::*;
+
+    fn problem(kind: &str) -> Error {
+        Error::Api(Problem {
+            r#type: Some(format!("urn:ietf:params:acme:error:{kind}")),
+            detail: None,
+            status: Some(400),
+            subproblems: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn knows_when_the_account_is_the_problem() {
+        for kind in ["accountDoesNotExist", "unauthorized"] {
+            assert!(is_about_account(&problem(kind)), "{kind}");
+        }
+        // A new account would not help.
+        for kind in ["rateLimited", "rejectedIdentifier", "serverInternal"] {
+            assert!(!is_about_account(&problem(kind)), "{kind}");
+        }
+        assert!(!is_about_account(&Error::Timeout(None)));
+    }
+
+    #[tokio::test]
+    async fn damaged_credentials_need_a_new_account() {
+        let client = AcmeClient::new(None).unwrap();
+        for credentials in ["", "{}", "private"] {
+            let Err(OrderError::Account(error)) = client.account(credentials).await else {
+                panic!("{credentials}");
+            };
+            assert_eq!(error.to_string(), "the stored account is damaged");
+        }
+    }
 }

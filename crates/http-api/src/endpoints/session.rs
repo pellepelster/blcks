@@ -1,18 +1,18 @@
 //! Endpoints for the own session of everybody who is logged in.
 
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use aide::transform::TransformOperation;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use blcks_authentication::{LoginError, Principal, Role};
+use blcks_base::time_since_1970;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::login::NewToken;
+use super::login::{NewToken, not_stored};
 use crate::ApiState;
 use crate::app_codes::CODE_DURATION;
 use crate::gate::token_of;
@@ -45,14 +45,11 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
 
 const NO_APP_SESSION: &str = "This token can not start the session of an app.";
 
-/// The session of an app does not expire (SESSION-1).
+/// The session of an app does not expire (SECURITY-1).
 pub(super) async fn start_app(State(api): State<Arc<ApiState>>, headers: HeaderMap) -> Response {
     let token = token_of(&headers).unwrap_or_default();
     match api.authenticator.start_app_session(token).await {
-        Ok(token) => {
-            let headers = [(header::CACHE_CONTROL, "no-store")];
-            (headers, Json(NewToken::of(&token))).into_response()
-        }
+        Ok(token) => not_stored(NewToken::of(&token)),
         // The token itself was already accepted.
         Err(LoginError::Rejected) => (StatusCode::FORBIDDEN, NO_APP_SESSION).into_response(),
         Err(LoginError::Unavailable) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -75,8 +72,7 @@ pub(super) fn describe_start_app(operation: TransformOperation<'_>) -> Transform
 
 /// In seconds since 1970.
 pub(super) fn now() -> u64 {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    now.unwrap_or_default().as_secs()
+    time_since_1970().as_secs()
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -86,7 +82,7 @@ struct NewAppCode<'a> {
     expires_in_seconds: u64,
 }
 
-/// For an app on another device, which can not use the token of this session (SESSION-1).
+/// For an app on another device, which can not use the token of this session (SECURITY-1).
 pub(super) async fn create_app_code(
     State(api): State<Arc<ApiState>>,
     Extension(principal): Extension<Principal>,
@@ -107,7 +103,7 @@ pub(super) async fn create_app_code(
                 code: &code,
                 expires_in_seconds: CODE_DURATION.as_secs(),
             };
-            ([(header::CACHE_CONTROL, "no-store")], Json(content)).into_response()
+            not_stored(content)
         }
         Err(error) => {
             eprintln!("could not store the code for an app: {error}");

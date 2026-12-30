@@ -42,3 +42,26 @@ impl StoredMetadata {
         Ok(stored.metadata)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn does_not_guess_the_metadata_of_a_newer_version() {
+        let metadata = StoredMetadata {
+            key: "a".to_string(),
+            size: 1,
+            last_modified: SystemTime::UNIX_EPOCH,
+            version: 2,
+        };
+        let encoded = metadata.encode().unwrap();
+        let decoded = StoredMetadata::decode(&encoded).unwrap();
+        assert_eq!((&*decoded.key, decoded.size, decoded.version), ("a", 1, 2));
+
+        let newer = String::from_utf8(encoded).unwrap();
+        let newer = newer.replace(r#""format":1"#, r#""format":2"#);
+        let error = StoredMetadata::decode(newer.as_bytes()).err().unwrap();
+        assert!(error.to_string().contains("newer version"), "{error}");
+    }
+}

@@ -27,7 +27,7 @@ interface CodeLogin {
     // code has to be sent with
     suspend fun requestCode(address: String): String
 
-    // the token of a session of this app, which does not expire (SESSION-1 of blcks)
+    // the token of a session of this app, which does not expire (SECURITY-1 of blcks)
     suspend fun signInWithCode(
         state: String,
         code: String,

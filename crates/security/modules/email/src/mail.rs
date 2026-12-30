@@ -6,6 +6,7 @@ use std::iter::successors;
 use std::net::IpAddr;
 use std::time::Duration;
 
+use blcks_base::hex;
 use blcks_encryption::Key;
 use lettre::message::header::ContentType;
 use lettre::message::{Mailbox, Message};
@@ -111,10 +112,7 @@ impl Mailer {
 
     fn message(&self, address: &str, code: &str) -> Option<Message> {
         let address = Mailbox::new(None, address.parse().ok()?);
-        let random: String = Key::generate().as_bytes()[..16]
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
+        let random = hex(&Key::generate().as_bytes()[..16]);
         let id = format!("<{random}@{}>", self.from.email.domain());
         let text = format!(
             "Your code to log in is:\n\n{code}\n\nIt is valid for 15 minutes, and can only be used \

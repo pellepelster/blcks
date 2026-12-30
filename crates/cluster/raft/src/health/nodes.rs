@@ -12,7 +12,7 @@ use blcks_module::HealthStatus;
 use futures_util::future::join_all;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use tokio::time::{MissedTickBehavior, interval, timeout};
+use tokio::time::{MissedTickBehavior, interval};
 
 use crate::model::RaftId;
 use crate::network::{Request, Response};
@@ -245,15 +245,12 @@ impl Node {
         nodes: Vec<RaftId>,
     ) -> Result<Vec<StatusEntry>, String> {
         let peer = self.peers.get(id).ok_or("not connected")?;
-        match timeout(STATUS_TIMEOUT, peer.request(Request::Status { nodes })).await {
-            Ok(Ok(Response::Status(answer))) => Ok(answer),
-            Ok(Ok(_)) => Err("unexpected response".to_string()),
-            Ok(Err(error)) => Err(error.to_string()),
-            Err(_) => Err(format!(
-                "no response within {} seconds",
-                STATUS_TIMEOUT.as_secs()
-            )),
-        }
+        let accept = |response| match response {
+            Response::Status(answer) => Some(answer),
+            _ => None,
+        };
+        peer.ask(Request::Status { nodes }, STATUS_TIMEOUT, accept)
+            .await
     }
 }
 

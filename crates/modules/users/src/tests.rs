@@ -1,45 +1,15 @@
-use std::sync::Arc;
-use std::time::Duration;
-
-use blcks_core::NodeHealth;
-use blcks_encryption::Secret;
-use blcks_encryption::envelope::StorageKey;
-use blcks_module::ControllerDataDirectory;
-use blcks_module_cluster::storage;
-use blcks_raft::{KeyValueStore, Member, Node, PreSharedKey};
+use blcks_module_cluster::testing;
+use blcks_raft::KeyValueStore;
 use serde_json::{Value, json};
 use tempfile::TempDir;
-use tokio::net::TcpListener;
-use tokio::time::sleep;
 
 use super::*;
 
 const ADA: &str = "ada@example.org";
 
 async fn start(directory: &TempDir) -> (UsersModule, KeyValueStore) {
-    let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
-    let directory = ControllerDataDirectory::new(directory.path());
-    let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
-    let member = Member {
-        node_id: "node".to_string(),
-        address: None,
-    };
-    let key = PreSharedKey::derive(&secret);
-    let node = Node::start(storage, key, member, true, NodeHealth::default()).await;
-    let node: Arc<Node> = node.unwrap();
-    let pairs = KeyValueStore::new(node.clone());
-    let mut attempts = 0;
-    // There is no leader at first.
-    while let Err(error) = pairs.set("leader".to_string(), String::new()).await {
-        attempts += 1;
-        assert!(attempts < 100, "{error}");
-        sleep(Duration::from_millis(100)).await;
-    }
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    (
-        UsersModule::new(&RaftClusterModule { node, listener }),
-        pairs,
-    )
+    let (cluster, pairs) = testing::start(directory.path()).await;
+    (UsersModule::new(&cluster), pairs)
 }
 
 fn key(id: &str) -> String {
@@ -260,4 +230,38 @@ async fn all_data_about_a_user_is_deleted_with_them() {
     users.add(ADA, "").await.unwrap();
     assert_eq!(pairs.get(named).await.unwrap(), None);
     assert_eq!(users.list().await.unwrap().len(), 1);
+}
+
+/// The one that is slower must not delete the user of the other one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_one_of_two_can_add_an_address() {
+    let directory = TempDir::new().unwrap();
+    let (users, pairs) = start(&directory).await;
+    for index in 0..100 {
+        let email = format!("{index}@example.org");
+        let second = async {
+            tokio::time::sleep(std::time::Duration::from_micros(index * 60)).await;
+            users.add(&email, "2").await
+        };
+        let both = tokio::join!(users.add(&email, "1"), second);
+        let ((Ok(user), Err(error)) | (Err(error), Ok(user))) = both else {
+            panic!("{both:?}");
+        };
+        assert!(matches!(error, AddError::Exists), "{error}");
+        assert!(pairs.get(key(&user.id)).await.unwrap().is_some());
+    }
+}
+
+#[tokio::test]
+async fn a_new_user_gets_nothing_of_a_deleted_one() {
+    let directory = TempDir::new().unwrap();
+    let (users, pairs) = start(&directory).await;
+    let id = users.add(ADA, "").await.unwrap().id;
+    users.delete(&id).await.unwrap();
+    // Left over, because another node did not know it yet.
+    let old = format!("modules/first/default/users/{id}");
+    pairs.set(old.clone(), "{}".to_string()).await.unwrap();
+    let user = users.add(ADA, "").await.unwrap();
+    assert_eq!(pairs.get(old).await.unwrap(), None);
+    assert_eq!(users.list().await.unwrap(), [user]);
 }

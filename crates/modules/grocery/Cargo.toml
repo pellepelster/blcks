@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 async-trait.workspace = true
 blcks-authentication.workspace = true
+blcks-base.workspace = true
 blcks-core.workspace = true
 blcks-database-sqlite.workspace = true
 blcks-encryption.workspace = true

@@ -65,4 +65,25 @@ mod tests {
             );
         }
     }
+
+    /// All modules with admin settings are in the description of the API. Another test checks that it is up to
+    /// date.
+    #[test]
+    fn settings_3_knows_all_modules_with_admin_settings() {
+        let openapi = include_str!("../../../../openapi.json");
+        let openapi: serde_json::Value = serde_json::from_str(openapi).unwrap();
+        let paths = openapi["paths"].as_object().unwrap().keys();
+        let modules: Vec<_> = paths
+            .filter_map(|path| path.strip_suffix("/admin/settings")?.rsplit('/').next())
+            // Those of all modules are at /v1/admin/settings.
+            .filter(|module| *module != "v1")
+            .collect();
+        assert!(modules.contains(&"acme"), "{modules:?}");
+        for module in modules {
+            let tree = json!({ module: { "default": { "enabled": true } } });
+            let read = settings_from_file(&serde_json::from_value(tree).unwrap());
+            let problems = read.err().unwrap_or_default().join(", ");
+            assert!(!problems.contains("unknown"), "{module}: {problems}");
+        }
+    }
 }

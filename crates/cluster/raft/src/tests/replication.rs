@@ -115,3 +115,26 @@ async fn only_the_leader_accepts_changes() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn tells_why_the_leader_did_not_accept_a_change() {
+    let dirs = [(); 2].map(|()| TempDir::new().unwrap());
+    let first = start(dirs[0].path(), DEFAULTS).await;
+    let options = Options {
+        peers: &[&first.address],
+        reachable: false,
+        ..DEFAULTS
+    };
+    let mut second = start(dirs[1].path(), options).await;
+    joined(&mut second).await;
+    write(&second, "a", "1").await;
+    // Like a change of a newer version, that the leader does not know.
+    let unknown = Payload::new(&"unknown").unwrap();
+    let error = second.node.write(unknown).await.unwrap_err();
+    assert!(
+        matches!(&error, WriteError::Failed(text) if text == "unknown change"),
+        "{error}"
+    );
+    write(&second, "a", "2").await;
+    wait_for(&first, "a", "2").await;
+}

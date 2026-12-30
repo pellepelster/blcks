@@ -1,11 +1,16 @@
 //! The cluster this node belongs to.
 
 // Tests can use files directly (DATA-3).
-#![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
+#![cfg_attr(
+    any(test, feature = "testing"),
+    allow(clippy::disallowed_methods, clippy::disallowed_types)
+)]
 
 mod entries;
 pub mod keys;
 pub mod storage;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 #[cfg(test)]
 mod tests;
 mod user_data;

@@ -98,10 +98,7 @@ impl Photos {
             .await;
         let size = match stored {
             Ok(stored) => stored.size,
-            Err(error) if error.kind() == ErrorKind::StorageFull => {
-                return Err(GroceryError::NoRoom(&texts::NO_ROOM));
-            }
-            Err(error) => return Err(GroceryError::Failed(error)),
+            Err(error) => return Err(not_stored(error)),
         };
         let checked = if size > MAX_PHOTO_SIZE {
             Err(GroceryError::TooLarge)
@@ -149,7 +146,7 @@ impl Photos {
         if !is_same {
             let key = key(object, CONTENT);
             let replaced = self.objects.put_object(&key, kept.as_slice());
-            replaced.await.map_err(GroceryError::Failed)?;
+            replaced.await.map_err(not_stored)?;
         }
         Ok((content_type, kept.len() as u64))
     }
@@ -237,7 +234,7 @@ impl Photos {
         };
         let new = key(object, part);
         let stored = self.objects.put_object(&new, copy.as_slice()).await;
-        stored.map_err(failed)?;
+        stored.map_err(not_stored)?;
         if part == NO_COPY {
             return Err(GroceryError::NotFound);
         }
@@ -263,7 +260,7 @@ impl Photos {
         known: impl Fn(&str) -> bool,
         before: i64,
     ) -> io::Result<()> {
-        const PAGE: usize = 1000;
+        const PAGE: usize = if cfg!(test) { 2 } else { 1000 };
         let mut last: Option<ObjectKey> = None;
         loop {
             let page = self.objects.list_objects("", last.as_ref(), PAGE).await?;
@@ -284,5 +281,26 @@ impl Photos {
                 .next_back()
                 .map(|stored| stored.key);
         }
+    }
+}
+
+/// Why a photo or a copy could not be stored.
+fn not_stored(error: io::Error) -> GroceryError {
+    match error.kind() {
+        ErrorKind::StorageFull => GroceryError::NoRoom(&texts::NO_ROOM),
+        _ => GroceryError::Failed(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_is_not_an_unexpected_error() {
+        let full = not_stored(ErrorKind::StorageFull.into());
+        assert!(matches!(full, GroceryError::NoRoom(text) if text == &texts::NO_ROOM));
+        let other = not_stored(ErrorKind::PermissionDenied.into());
+        assert!(matches!(other, GroceryError::Failed(_)));
     }
 }

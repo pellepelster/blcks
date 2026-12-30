@@ -54,7 +54,7 @@ class GrocerySignInTest {
     }
 
     @Test
-    fun `the code of the mail starts a session of the app that does not expire (SESSION-1)`() =
+    fun `the code of the mail starts a session of the app that does not expire (SECURITY-1)`() =
         runTest {
             val model = codeSent()
             backend.answers[complete] = HttpStatusCode.OK to """{"token":"login-token","expires_in_seconds":28800}"""
@@ -148,7 +148,7 @@ class GrocerySignInTest {
     }
 
     @Test
-    fun `the QR code of the web app signs in once the user confirmed it (SESSION-1)`() =
+    fun `the QR code of the web app signs in once the user confirmed it (SECURITY-1)`() =
         runTest {
             backend.answers["POST /logins/app"] = HttpStatusCode.OK to """{"token":"app-token","expires_in_seconds":null}"""
             backend.answers["GET /session"] = HttpStatusCode.OK to """{"name":"anna@example.org","role":"user","shared":false}"""

@@ -12,6 +12,7 @@ members = [
     "crates/security/modules/*",
     "crates/settings",
     "crates/storage/*",
+    "crates/tls",
 ]
 resolver = "3"
 
@@ -43,6 +44,7 @@ blcks-module-users = { path = "crates/modules/users" }
 blcks-object-data = { path = "crates/storage/object-data" }
 blcks-raft = { path = "crates/cluster/raft" }
 blcks-settings = { path = "crates/settings" }
+blcks-tls = { path = "crates/tls" }
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
 fastrand = "2.5.0"
 hkdf = "0.13.0"

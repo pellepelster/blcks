@@ -2,8 +2,10 @@
 //! tested.
 
 use std::collections::{HashMap, VecDeque};
+use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
+use blcks_base::push_hex;
 use blcks_encryption::{KEY, Key};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
@@ -13,11 +15,14 @@ const CODE_DURATION: Duration = Duration::from_secs(15 * 60);
 /// With this, a code can not be found by trying.
 const MAX_TRIES: u8 = 5;
 
-/// The limits of the codes within the window. The second one is for all addresses together, so that the
+/// The limits of the codes within the window. The last one is for all addresses together, so that the
 /// mail server does not get too much to do.
 const WINDOW: Duration = Duration::from_secs(60 * 60);
 const MAX_CODES_PER_ADDRESS: usize = 5;
 pub(crate) const MAX_CODES: usize = 60;
+/// The same for a single client. They are lower, so that one alone can not use up the codes of others.
+const MAX_CODES_PER_ADDRESS_AND_CLIENT: usize = 3;
+const MAX_CODES_PER_CLIENT: usize = 30;
 
 /// Without characters that look like others.
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -25,6 +30,12 @@ const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CODE_LENGTH: usize = 8;
 
 type Hash = [u8; 32];
+
+struct Created {
+    at: Instant,
+    client: IpAddr,
+    address: String,
+}
 
 struct Login {
     address: String,
@@ -39,7 +50,7 @@ struct Login {
 pub(crate) struct Codes {
     logins: HashMap<Hash, Login>,
     /// Who got a code within the window, the oldest one first.
-    created: VecDeque<(Instant, String)>,
+    created: VecDeque<Created>,
 }
 
 impl Codes {
@@ -47,6 +58,7 @@ impl Codes {
     /// or got too many.
     pub(crate) fn create(
         &mut self,
+        client: IpAddr,
         address: &str,
         known: bool,
         now: Instant,
@@ -54,12 +66,14 @@ impl Codes {
         self.forget_expired(now);
         let state = random();
         let code = create_code();
-        let of_address = self.created.iter().filter(|(_, other)| other == address);
-        let allowed = of_address.count() < MAX_CODES_PER_ADDRESS && self.created.len() < MAX_CODES;
-        if !known || !allowed {
+        if !known || !self.is_allowed(client, address) {
             return (state.to_string(), None);
         }
-        self.created.push_back((now, address.to_string()));
+        self.created.push_back(Created {
+            at: now,
+            client,
+            address: address.to_string(),
+        });
         let login = Login {
             address: address.to_string(),
             code: normalize(&code),
@@ -68,6 +82,18 @@ impl Codes {
         };
         self.logins.insert(hash(state.as_bytes()), login);
         (state.to_string(), Some(code))
+    }
+
+    fn is_allowed(&self, client: IpAddr, address: &str) -> bool {
+        let count = |is_counted: &dyn Fn(&Created) -> bool| {
+            let created = self.created.iter();
+            created.filter(|created| is_counted(created)).count()
+        };
+        self.created.len() < MAX_CODES
+            && count(&|created| created.address == address) < MAX_CODES_PER_ADDRESS
+            && count(&|created| created.client == client) < MAX_CODES_PER_CLIENT
+            && count(&|created| created.client == client && created.address == address)
+                < MAX_CODES_PER_ADDRESS_AND_CLIENT
     }
 
     /// Returns the address of the login if the code is right, which only works once.
@@ -92,7 +118,7 @@ impl Codes {
     fn forget_expired(&mut self, now: Instant) {
         self.logins.retain(|_, login| now < login.expires_at);
         self.created
-            .retain(|(created, _)| now.saturating_duration_since(*created) < WINDOW);
+            .retain(|created| now.saturating_duration_since(created.at) < WINDOW);
     }
 }
 
@@ -105,11 +131,7 @@ fn random() -> Zeroizing<String> {
     let key = Key::generate();
     // Has its final size, because growing it would leave copies behind.
     let mut text = Zeroizing::new(String::with_capacity(2 * KEY));
-    for byte in key.as_bytes() {
-        for half in [byte >> 4, byte & 15] {
-            text.push(char::from_digit(half.into(), 16).expect("it is less than 16"));
-        }
-    }
+    push_hex(&mut text, key.as_bytes());
     text
 }
 
@@ -140,16 +162,23 @@ fn normalize(code: &str) -> Zeroizing<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::net::Ipv4Addr;
+
     use super::*;
 
     const ADMIN: &str = "admin@example.org";
+    const CLIENT: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
+
+    fn client(number: usize) -> IpAddr {
+        Ipv4Addr::from_bits(number as u32).into()
+    }
 
     fn exchange(codes: &mut Codes, state: &str, code: &str, now: Instant) -> Option<String> {
         codes.redeem(state, code, now)
     }
 
     fn create(codes: &mut Codes, now: Instant) -> (String, String) {
-        let (state, code) = codes.create(ADMIN, true, now);
+        let (state, code) = codes.create(CLIENT, ADMIN, true, now);
         (state, code.expect("it gets a code"))
     }
 
@@ -205,7 +234,7 @@ mod tests {
     fn unknown_addresses_get_no_code() {
         let mut codes = Codes::default();
         for address in ["", "admin@example.com", "x"] {
-            let (state, code) = codes.create(address, false, Instant::now());
+            let (state, code) = codes.create(CLIENT, address, false, Instant::now());
             // Looks like any other.
             assert_eq!((state.len(), code), (2 * KEY, None), "{address}");
         }
@@ -215,19 +244,43 @@ mod tests {
     #[test]
     fn limits_the_codes() {
         let (mut codes, now) = (Codes::default(), Instant::now());
-        for _ in 0..MAX_CODES_PER_ADDRESS {
-            create(&mut codes, now);
+        for index in 0..MAX_CODES_PER_ADDRESS {
+            let (_, code) = codes.create(client(index), ADMIN, true, now);
+            assert!(code.is_some());
         }
-        assert_eq!(codes.create(ADMIN, true, now).1, None);
+        assert_eq!(codes.create(CLIENT, ADMIN, true, now).1, None);
         // Others are not affected.
-        assert!(codes.create("other@example.org", true, now).1.is_some());
+        let other = codes.create(CLIENT, "other@example.org", true, now);
+        assert!(other.1.is_some());
         let later = now + WINDOW;
         create(&mut codes, later);
 
-        let many = (0..=MAX_CODES).map(|index| format!("{index}@example.org"));
         let mut codes = Codes::default();
-        let created = many.filter(|address| codes.create(address, true, now).1.is_some());
+        let created = (0..=MAX_CODES).filter(|index| {
+            let address = format!("{index}@example.org");
+            codes
+                .create(client(*index), &address, true, now)
+                .1
+                .is_some()
+        });
         assert_eq!(created.count(), MAX_CODES);
+    }
+
+    #[test]
+    fn a_client_can_not_use_up_the_codes_of_others() {
+        let (mut codes, now) = (Codes::default(), Instant::now());
+        let mut ask = |client, address: &str| codes.create(client, address, true, now).1.is_some();
+        let (stranger, owner) = (client(1), client(2));
+        let asked = (0..10).filter(|_| ask(stranger, ADMIN));
+        assert_eq!(asked.count(), MAX_CODES_PER_ADDRESS_AND_CLIENT);
+        assert!(ask(owner, ADMIN));
+
+        let asked = (0..MAX_CODES).filter(|index| ask(stranger, &format!("{index}@example.org")));
+        assert_eq!(
+            asked.count(),
+            MAX_CODES_PER_CLIENT - MAX_CODES_PER_ADDRESS_AND_CLIENT
+        );
+        assert!(ask(owner, "other@example.org"));
     }
 
     #[test]

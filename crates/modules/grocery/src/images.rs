@@ -273,7 +273,10 @@ fn png(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<(
     let mut parts = Parts(&content[START..]);
     while let Some((length, rest)) = parts.0.split_first_chunk() {
         let start = parts.0;
-        let kind = rest.first_chunk()?;
+        // It ends within the start of a part.
+        let Some(kind) = rest.first_chunk() else {
+            break;
+        };
         let length = u32::from_be_bytes(*length) as usize;
         parts.take(length.saturating_add(12));
         if KEPT.contains(&kind) {
@@ -310,7 +313,11 @@ fn webp(content: &[u8], orientation: Orientation, kept: &mut Vec<u8>) -> Option<
     let mut has_flags = false;
     while let Some((kind, rest)) = parts.0.split_first_chunk() {
         let start = parts.0;
-        let length = u32::from_le_bytes(*rest.first_chunk()?) as usize;
+        // It ends within the start of a part.
+        let Some(length) = rest.first_chunk() else {
+            break;
+        };
+        let length = u32::from_le_bytes(*length) as usize;
         parts.take(length.checked_next_multiple_of(2)?.saturating_add(8));
         if !KEPT.contains(&kind) {
             continue;
@@ -681,5 +688,21 @@ pub(crate) mod tests {
         assert_eq!(scaled(&png[..60], 128), None);
         assert_eq!(scaled(b"text", 128), None);
         assert_eq!(scaled(&image(2049, 1, ImageFormat::Png), 128), None);
+    }
+
+    /// The image itself is complete, and browsers show it too.
+    #[test]
+    fn accepts_images_that_end_within_their_last_part() {
+        let png = image(8, 8, ImageFormat::Png);
+        for cut in 1..12 {
+            let content = &png[..png.len() - cut];
+            assert_eq!(check(content), Ok("image/png"), "{cut}");
+        }
+        let webp = image(8, 8, ImageFormat::WebP);
+        for more in 1..12 {
+            // The start of another part.
+            let content = [&webp[..], &b"XMP \x20\0\0\0abcd"[..more]].concat();
+            assert_eq!(check(&content), Ok("image/webp"), "{more}");
+        }
     }
 }

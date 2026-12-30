@@ -3,9 +3,14 @@ name = "blcks-module-cluster"
 version.workspace = true
 edition.workspace = true
 
+[features]
+# Only for the tests of other crates
+testing = ["dep:blcks-core"]
+
 [dependencies]
 async-trait.workspace = true
 blcks-base.workspace = true
+blcks-core = { workspace = true, optional = true }
 blcks-encryption.workspace = true
 blcks-module.workspace = true
 blcks-raft.workspace = true

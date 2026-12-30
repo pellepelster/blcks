@@ -198,9 +198,9 @@ fn merged(items: Vec<Found>) -> Vec<Found> {
         };
         if let (Some(sum), Some(amount)) = (first.amount, item.amount) {
             first.amount = Some((sum + amount).min(MAX_AMOUNT));
-            if length(&bare(&item.name)) > length(&bare(&first.name)) {
-                first.name = item.name;
-            }
+        }
+        if length(&bare(&item.name)) > length(&bare(&first.name)) {
+            first.name = item.name;
         }
     }
     merged
@@ -285,6 +285,9 @@ mod tests {
             ("Butter", Some(2.0), Some("EL")),
             ("Pfeffer", None, None),
             ("Pfeffer", None, None),
+            // Also without an amount.
+            ("Gurke", None, None),
+            ("Gurken", None, None),
             ("Zucker", Some(9_999_999.0), Some("g")),
             ("Zucker", Some(5.0), Some("g")),
             // The plural is the name.
@@ -309,6 +312,7 @@ mod tests {
             ("Butter", Some(50.0), Some("g")),
             ("Butter", Some(2.0), Some("EL")),
             ("Pfeffer", None, None),
+            ("Gurken", None, None),
             ("Zucker", Some(9_999_999.999), Some("g")),
             ("Eier", Some(7.0), None),
             ("Eis", Some(1.0), None),

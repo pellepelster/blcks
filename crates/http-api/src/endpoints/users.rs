@@ -9,13 +9,13 @@ use blcks_module_users::{AddError, User, UsersModule};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use super::{ApiError, key_value};
-use crate::openapi::{empty, path_parameter, text};
+use super::{ApiError, key_value, unexpected};
+use crate::openapi::{empty, json_errors, path_parameter, text, unexpected_error};
 
 /// Reads the data of this node, which can lag behind the leader.
 pub(super) async fn list(users: Arc<UsersModule>) -> Result<Json<Vec<User>>, ApiError> {
     let list = users.list().await;
-    list.map(Json).map_err(|error| failed(&error))
+    list.map(Json).map_err(unexpected)
 }
 
 pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -24,7 +24,7 @@ pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOpera
         .response_with::<200, Json<Vec<User>>, _>(|response| {
             response.description("Sorted by the email address.")
         });
-    text::<500>(operation, "The reason of an unexpected error.")
+    unexpected_error(operation)
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -51,15 +51,12 @@ pub(super) fn describe_add(operation: TransformOperation<'_>) -> TransformOperat
         .response_with::<201, Json<User>, _>(|response| {
             response.description("The new user, which a majority of the voting nodes has stored.")
         });
-    operation = text::<400>(operation, "The content is no JSON.");
     operation = text::<409>(
         operation,
         "There already is a user with this address, or there are too many users.",
     );
-    operation = text::<413>(operation, "The content is too large.");
-    operation = text::<415>(operation, "The type of the content is not JSON.");
-    operation = text::<422>(operation, "What is wrong with the address or the name.");
-    operation = text::<500>(operation, "The reason of an unexpected error.");
+    operation = json_errors(operation, "What is wrong with the address or the name.");
+    operation = unexpected_error(operation);
     key_value::not_changed(operation)
 }
 
@@ -77,7 +74,7 @@ pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOpe
         "A majority of the voting nodes has stored the change.",
     );
     operation = text::<400>(operation, "The ID is not encoded correctly.");
-    operation = text::<500>(operation, "The reason of an unexpected error.");
+    operation = unexpected_error(operation);
     key_value::not_changed(operation)
 }
 
@@ -105,7 +102,7 @@ pub(super) fn describe_sign_out(operation: TransformOperation<'_>) -> TransformO
         operation,
         "Others changed the user at the same time. Nothing was changed.",
     );
-    operation = text::<500>(operation, "The reason of an unexpected error.");
+    operation = unexpected_error(operation);
     key_value::not_changed(operation)
 }
 
@@ -113,12 +110,8 @@ fn not_added(error: &AddError) -> ApiError {
     let status = match error {
         AddError::InvalidAddress | AddError::InvalidName => StatusCode::UNPROCESSABLE_ENTITY,
         AddError::Exists | AddError::Full => StatusCode::CONFLICT,
-        AddError::NotRead(error) => return failed(error),
+        AddError::NotRead(error) => return unexpected(error),
         AddError::NotSaved(error) => return key_value::not_written(error),
     };
     (status, error.to_string())
-}
-
-fn failed(error: &std::io::Error) -> ApiError {
-    (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }

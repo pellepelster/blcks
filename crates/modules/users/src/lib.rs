@@ -124,17 +124,19 @@ impl UsersModule {
             sessions: new_sessions(),
         };
         let value = serde_json::to_string(&stored).expect("it only has texts");
+        match self.accounts.add(&id, value).await {
+            Ok(()) => {}
+            // Others were faster, or this node lags behind.
+            Err(WriteError::Changed) => return Err(AddError::Exists),
+            Err(error) => return Err(AddError::NotSaved(error)),
+        }
         // Possibly some is left of a deleted user with the same address, e.g. because the node that deleted them
-        // did not know all of it yet. Before the account is added, because it would be deleted too.
-        if let Err(error) = self.data.delete(&id).await {
+        // did not know all of it yet. Only now, because until then it could belong to a user that others have
+        // added.
+        if let Err(error) = self.data.delete_others(&id, &self.accounts).await {
             eprintln!("could not delete old data of a new user: {error}");
         }
-        match self.accounts.add(&id, value).await {
-            Ok(()) => Ok(stored.with_id(id)),
-            // Others were faster, or this node lags behind.
-            Err(WriteError::Changed) => Err(AddError::Exists),
-            Err(error) => Err(AddError::NotSaved(error)),
-        }
+        Ok(stored.with_id(id))
     }
 
     /// Also deletes all data of the modules about the user. Succeeds if there is no such user, so it can be tried again.

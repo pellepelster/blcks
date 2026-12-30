@@ -23,7 +23,7 @@ pub use self::identity::{ModuleGroup, ModuleId, ModuleType, module_key, module_p
 pub use self::progress::{Progress, Step, Stopped};
 pub use self::settings::{
     EnabledSetting, ModuleSettings, SettingsSource, UserSettingsSource, all_admin_settings,
-    check_descriptions, is_enabled,
+    check_descriptions, is_enabled, with_enabled,
 };
 
 pub type BoxError = Box<dyn Error + Send + Sync>;

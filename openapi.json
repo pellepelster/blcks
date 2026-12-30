@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "blcks",
-    "description": "The API of a node. It can only be reached from the same machine.",
+    "description": "The API of a node. Other machines can only reach it with HTTPS, while this is turned on.",
     "version": "v1"
   },
   "paths": {

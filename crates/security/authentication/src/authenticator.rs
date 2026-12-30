@@ -93,7 +93,7 @@ impl Authenticator {
         // Counted before the check, so that many at the same time are limited too.
         let (client, now) = (client_of(client), Instant::now());
         login.failures.add(client, now)?;
-        let result = login.module.complete_login(answer).await;
+        let result = login.module.complete_login(client, answer).await;
         if !matches!(result, Err(LoginError::Rejected)) {
             login.failures.remove(client, now);
         }
@@ -114,7 +114,7 @@ impl Authenticator {
         Err(error)
     }
 
-    /// Starts a session of an app (SESSION-1). Rejected if the token can not be used for this.
+    /// Starts a session of an app (SECURITY-1). Rejected if the token can not be used for this.
     pub async fn start_app_session(&self, token: &[u8]) -> Result<Token, LoginError> {
         let mut error = LoginError::Rejected;
         for login in &self.0 {
@@ -234,7 +234,11 @@ mod tests {
             Ok(LoginStep::form(fields))
         }
 
-        async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
+        async fn complete_login(
+            &self,
+            _: IpAddr,
+            answer: LoginAnswer,
+        ) -> Result<LoginProgress, LoginError> {
             let password = answer.get("password").ok_or(LoginError::Rejected)?;
             if password == "next" {
                 return Ok(LoginProgress::Next(LoginStep::form(Vec::new())));

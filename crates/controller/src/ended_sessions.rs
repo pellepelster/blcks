@@ -33,7 +33,7 @@ impl ReplicatedEndedSessions {
 #[async_trait]
 impl EndedSessions for ReplicatedEndedSessions {
     async fn add(&self, session: &Session) -> Result<(), BoxError> {
-        // Only the one of an app, which can not be ended alone (SESSION-1).
+        // Only the one of an app, which can not be ended alone (SECURITY-1).
         let Some(expires_at) = session.expires_at else {
             return Err("a session that does not expire can not be remembered".into());
         };
@@ -57,19 +57,9 @@ impl EndedSessions for ReplicatedEndedSessions {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-    use std::time::Duration;
-
-    use blcks_core::NodeHealth;
-    use blcks_encryption::Secret;
-    use blcks_encryption::envelope::StorageKey;
-    use blcks_module::ControllerDataDirectory;
-    use blcks_module_cluster::storage;
+    use blcks_module_cluster::testing;
     use blcks_module_session_authority::SessionAuthority;
-    use blcks_raft::{KeyValueStore, Member, Node, PreSharedKey};
     use tempfile::TempDir;
-    use tokio::net::TcpListener;
-    use tokio::time::sleep;
 
     use super::*;
 
@@ -78,30 +68,12 @@ mod tests {
     #[tokio::test]
     async fn data_5_each_ended_session_is_an_own_entry_until_it_has_expired() {
         let directory = TempDir::new().unwrap();
-        let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
-        let data = ControllerDataDirectory::new(directory.path());
-        let storage = storage::open(&data, &StorageKey::derive(&secret)).unwrap();
-        let member = Member {
-            node_id: "node".to_string(),
-            address: None,
-        };
-        let key = PreSharedKey::derive(&secret);
-        let node: Arc<Node> = Node::start(storage, key, member, true, NodeHealth::default())
-            .await
-            .unwrap();
-        let pairs = KeyValueStore::new(node.clone());
+        let (cluster, pairs) = testing::start(directory.path()).await;
         let entry = |id: &str| format!("modules/email/default/ended-sessions/{id}");
-        let mut attempts = 0;
-        // There is no leader at first.
-        while let Err(error) = pairs.set(entry("s0"), "1000".to_string()).await {
-            attempts += 1;
-            assert!(attempts < 100, "{error}");
-            sleep(Duration::from_millis(100)).await;
-        }
-        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-        let ended = ReplicatedEndedSessions::new(&RaftClusterModule { node, listener }, LOGIN);
+        pairs.set(entry("s0"), "1000".to_string()).await.unwrap();
+        let ended = ReplicatedEndedSessions::new(&cluster, LOGIN);
 
-        let authority = SessionAuthority::derive(&secret);
+        let authority = SessionAuthority::derive(&testing::secret());
         let start = || {
             let token = authority.start(LOGIN, "ada".to_string(), None);
             authority.read(LOGIN, token.value.as_bytes()).unwrap()

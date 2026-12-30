@@ -4,9 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use blcks_module::{EnabledSetting, ModuleId, ModuleSettings, ModuleType};
+use blcks_module::{EnabledSetting, ModuleId, ModuleSettings, ModuleType, with_enabled};
 use blcks_module_cluster::keys::key_of;
-use blcks_settings::{Setting, SettingChanges};
+use blcks_settings::{Problem, Setting, SettingChanges, accept_with};
 use serde_json::{Map, Value};
 
 /// The values below `modules`, by the type and the ID of the module, and the name of the setting.
@@ -65,38 +65,23 @@ impl SettingsFromFile {
 }
 
 impl KnownModule {
-    fn setting(&self, name: &str) -> Option<&'static Setting> {
-        let enabled = self.enabled.map(EnabledSetting::setting);
-        let others = self.settings.map_or(&[][..], |settings| settings.settings);
-        let mut all = enabled.into_iter().chain(others.iter().copied());
-        all.find(|setting| setting.name().as_str() == name)
-    }
-
     fn accept(
         &self,
         path: &str,
         values: &Map<String, Value>,
         problems: &mut Vec<String>,
     ) -> SettingChanges {
-        let mut changes = SettingChanges::new();
-        for (name, value) in values {
-            let Some(setting) = self.setting(name) else {
-                problems.push(format!("`{path}`: there is an unknown setting"));
-                continue;
-            };
-            if !setting.is_allowed_in_file() {
-                problems.push(format!(
-                    "`{path}.{name}`: this setting can only be changed in the console"
-                ));
-                continue;
-            }
-            match setting.change(value) {
-                Ok(value) => {
-                    changes.insert(setting.name().clone(), value);
-                }
-                Err(problem) => problems.push(format!("`{path}.{name}`: {problem}")),
-            }
-        }
+        let is_allowed = |setting: &Setting| {
+            let allowed = setting.is_allowed_in_file();
+            let reason = "this setting can only be changed in the console";
+            allowed.then_some(()).ok_or(reason.to_string())
+        };
+        let settings = with_enabled(self.enabled, self.settings);
+        let (changes, wrong) = accept_with(&settings, values, is_allowed);
+        problems.extend(wrong.into_iter().map(|problem| match problem {
+            Problem::UnknownSetting => format!("`{path}`: there is an unknown setting"),
+            Problem::Wrong { setting, reason } => format!("`{path}.{}`: {reason}", setting.name()),
+        }));
         changes
     }
 }

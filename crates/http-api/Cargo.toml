@@ -23,6 +23,7 @@ blcks-module-settings.workspace = true
 blcks-module-users.workspace = true
 blcks-raft.workspace = true
 blcks-settings.workspace = true
+blcks-tls.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 # Serves the ports for everybody, because axum does not limit slow clients
 hyper = { version = "1.13.1", features = ["http1", "server"] }
@@ -42,6 +43,7 @@ zeroize = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
 async-trait.workspace = true
+blcks-module-cluster = { workspace = true, features = ["testing"] }
 blcks-module-openrouter.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

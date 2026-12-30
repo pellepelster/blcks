@@ -89,7 +89,7 @@ def test_logs_in_with_the_code_of_an_email_and_adds_an_item(
     assert phone(resourceId=f"item-{milk['id']}").wait()
 
 
-def test_session_1_the_app_stays_logged_in_until_the_user_is_signed_out(
+def test_security_1_the_app_stays_logged_in_until_the_user_is_signed_out(
     setup: Setup, phone: uiautomator2.Device
 ) -> None:
     setup.start(grocery=True)

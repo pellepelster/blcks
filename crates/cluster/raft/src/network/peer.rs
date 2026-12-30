@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::interval;
+use tokio::time::timeout;
 
 use super::protocol::{Message, Request, Response};
 use super::transport::{Reader, TransportError, Writer};
@@ -57,6 +58,20 @@ impl Peer {
         let message = Message::Request { id, request };
         (self.outgoing.send(message).await).map_err(|_| ConnectionLost)?;
         receiver.await.map_err(|_| ConnectionLost)
+    }
+
+    /// Returns what `accept` finds in the response, or why there is none.
+    pub(crate) async fn ask<T>(
+        &self,
+        request: Request,
+        limit: Duration,
+        accept: impl FnOnce(Response) -> Option<T>,
+    ) -> Result<T, String> {
+        match timeout(limit, self.request(request)).await {
+            Ok(Ok(response)) => accept(response).ok_or("unexpected response".to_string()),
+            Ok(Err(error)) => Err(error.to_string()),
+            Err(_) => Err(format!("no response within {} seconds", limit.as_secs())),
+        }
     }
 }
 

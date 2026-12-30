@@ -7,9 +7,7 @@ use blcks_base::check_id;
 use blcks_module::{ModuleId, ModuleType};
 use blcks_raft::{KeyValueStore, WriteError};
 
-use tokio::time::sleep;
-
-use crate::keys::{MAX_ATTEMPTS, RETRY_DELAY, key_of};
+use crate::keys::key_of;
 
 /// One list of one module, and no others. Reads the entries as this node knows them, which can lag behind
 /// the leader. A change returns once a majority has stored it.
@@ -65,22 +63,8 @@ impl ModuleEntriesStore {
         name: &str,
         change: impl Fn(&str) -> Result<String, String>,
     ) -> Result<bool, WriteError> {
-        let mut attempts = 1;
-        loop {
-            let stored = self.get(name).await;
-            let stored = stored.map_err(|error| WriteError::Failed(error.to_string()))?;
-            let Some(stored) = stored else {
-                return Ok(false);
-            };
-            let value = change(&stored).map_err(WriteError::Failed)?;
-            match (self.store.replace(self.key(name), Some(stored), value)).await {
-                Err(WriteError::Changed) if attempts < MAX_ATTEMPTS => {
-                    attempts += 1;
-                    sleep(RETRY_DELAY).await;
-                }
-                result => return result.map(|()| true),
-            }
-        }
+        let change = |stored: Option<&str>| stored.map(&change).transpose();
+        self.store.update(self.key(name), change).await
     }
 
     /// Also succeeds if there is no such entry, because this node possibly does not know it yet.
@@ -88,7 +72,7 @@ impl ModuleEntriesStore {
         self.store.delete(self.key(name)).await
     }
 
-    fn key(&self, name: &str) -> String {
+    pub(crate) fn key(&self, name: &str) -> String {
         format!("{}{name}", self.prefix)
     }
 }

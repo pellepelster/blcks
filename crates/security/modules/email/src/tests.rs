@@ -15,6 +15,8 @@ use blcks_module_session_authority::SESSION_DURATION;
 
 use super::*;
 
+const CLIENT: IpAddr = IpAddr::V4(std::net::Ipv4Addr::LOCALHOST);
+
 const ADMIN: &str = "admin@example.org";
 
 fn authority() -> SessionAuthority {
@@ -141,7 +143,9 @@ async fn next_mail(received: &mut UnboundedReceiver<String>) -> Vec<String> {
 }
 
 async fn request_code(module: &EmailAuthenticationModule, address: &str) -> LoginStep {
-    let progress = module.complete_login([(ADDRESS, address)].into()).await;
+    let progress = module
+        .complete_login(CLIENT, [(ADDRESS, address)].into())
+        .await;
     match progress {
         Ok(LoginProgress::Next(step)) => step,
         _ => panic!("it needs a code"),
@@ -166,7 +170,7 @@ async fn log_in(
     let recipient = format!("RCPT TO:<{address}>");
     assert!(mail.contains(&recipient), "{mail:?}");
     let answer = [(STATE, &*state), (CODE, code_of(&mail))].into();
-    match module.complete_login(answer).await? {
+    match module.complete_login(CLIENT, answer).await? {
         LoginProgress::Finished(token) => Ok(token),
         LoginProgress::Next(_) => panic!("the login is not finished"),
     }
@@ -207,9 +211,10 @@ async fn logs_in_with_the_code_of_the_email() {
     let code = code_of(&mail);
 
     let answer = |code: &str| [(STATE, &*state), (CODE, code)].into();
-    let wrong = module.complete_login(answer("0000-0000")).await;
+    let wrong = module.complete_login(CLIENT, answer("0000-0000")).await;
     assert!(wrong == Err(LoginError::Rejected));
-    let Ok(LoginProgress::Finished(token)) = module.complete_login(answer(code)).await else {
+    let Ok(LoginProgress::Finished(token)) = module.complete_login(CLIENT, answer(code)).await
+    else {
         panic!("the code is not accepted");
     };
     assert_eq!(token.expires_in, Some(SESSION_DURATION));
@@ -365,7 +370,7 @@ async fn a_session_ends_when_the_user_is_deleted_or_signed_out() {
 }
 
 #[tokio::test]
-async fn session_1_an_app_session_ends_with_the_user_and_has_only_their_rights() {
+async fn security_1_an_app_session_ends_with_the_user_and_has_only_their_rights() {
     let (port, mut received) = mail_server().await;
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
@@ -419,13 +424,15 @@ async fn a_code_is_not_accepted_if_the_user_was_deleted_since() {
     let mail = next_mail(&mut received).await;
     users.set(&[]);
     let answer = [(STATE, &*state), (CODE, code_of(&mail))].into();
-    let result = module.complete_login(answer).await;
+    let result = module.complete_login(CLIENT, answer).await;
     assert_eq!(result.err(), Some(LoginError::Rejected));
 
     // The same for all addresses, so it does not tell which ones are known.
     *users.0.lock().unwrap() = None;
     for address in [ADMIN, USER, "other@example.org", "no address"] {
-        let result = module.complete_login([(ADDRESS, address)].into()).await;
+        let result = module
+            .complete_login(CLIENT, [(ADDRESS, address)].into())
+            .await;
         assert_eq!(result.err(), Some(LoginError::Unavailable), "{address}");
     }
 }
@@ -492,4 +499,24 @@ async fn sessions_survive_a_restart_but_only_until_they_are_ended() {
     timeout(Duration::from_secs(10), told).await.unwrap();
     assert_eq!(role(&module, &admin).await, Err(LoginError::Rejected));
     module.end_session(b"unknown").await.unwrap();
+}
+
+#[tokio::test]
+async fn others_can_not_use_up_the_codes_of_an_address() {
+    let (port, mut received) = mail_server().await;
+    let module = module(options(port));
+    let ask = async |client: [u8; 4]| {
+        let answer = [(ADDRESS, ADMIN)].into();
+        let result = module.complete_login(client.into(), answer).await;
+        assert!(matches!(result, Ok(LoginProgress::Next(_))));
+    };
+    for _ in 0..5 {
+        ask([203, 0, 113, 9]).await;
+    }
+    for _ in 0..3 {
+        next_mail(&mut received).await;
+    }
+    ask([192, 0, 2, 1]).await;
+    let mail = next_mail(&mut received).await;
+    assert!(mail.contains(&format!("RCPT TO:<{ADMIN}>")), "{mail:?}");
 }

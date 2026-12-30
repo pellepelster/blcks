@@ -8,14 +8,16 @@ mod codes;
 mod mail;
 
 use std::collections::{HashMap, HashSet};
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use blcks_authentication::{
     AuthenticationModule, KnownUser, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress,
     LoginStep, Principal, Role, STATE, Token, UserDirectory, account_id, parse_address,
 };
+use blcks_base::{hex, time_since_1970};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleType};
 use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
@@ -231,10 +233,11 @@ impl EmailAuthenticationModule {
         }
     }
 
-    async fn request_code(&self, address: &str) -> Result<LoginStep, LoginError> {
+    async fn request_code(&self, client: IpAddr, address: &str) -> Result<LoginStep, LoginError> {
         let address = parse_address(address).unwrap_or_default();
         let known = self.owner_of(address.clone()).await?.is_some();
-        let (state, code) = (self.codes.lock().unwrap()).create(&address, known, Instant::now());
+        let (state, code) =
+            (self.codes.lock().unwrap()).create(client, &address, known, Instant::now());
         if let Some(code) = code {
             // Fails if too many are waiting. Nobody is told, like for unknown addresses.
             let _ = self.outbox.try_send(Mail { address, code });
@@ -299,10 +302,16 @@ impl AuthenticationModule for EmailAuthenticationModule {
         }]))
     }
 
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
+    async fn complete_login(
+        &self,
+        client: IpAddr,
+        answer: LoginAnswer,
+    ) -> Result<LoginProgress, LoginError> {
         let Some(state) = answer.get(STATE) else {
             let address = answer.get(ADDRESS).ok_or(LoginError::Rejected)?;
-            return Ok(LoginProgress::Next(self.request_code(address).await?));
+            return Ok(LoginProgress::Next(
+                self.request_code(client, address).await?,
+            ));
         };
         let code = answer.get(CODE).ok_or(LoginError::Rejected)?;
         let address = (self.codes.lock().unwrap()).redeem(state, code, Instant::now());
@@ -330,16 +339,14 @@ impl AuthenticationModule for EmailAuthenticationModule {
         let Some(session) = self.sessions.read(TYPE, token) else {
             return Ok(());
         };
-        // Would have to be remembered forever. It ends with the user (SESSION-1).
+        // Would have to be remembered forever. It ends with the user (SECURITY-1).
         if session.app {
             return Ok(());
         }
         {
             let mut ended = self.ended_here.lock().unwrap();
-            let now = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default();
-            ended.retain(|_, (session, _)| session.expires_at >= Some(now.as_secs()));
+            let now = time_since_1970().as_secs();
+            ended.retain(|_, (session, _)| session.expires_at >= Some(now));
             ended.insert(session.id.clone(), (session.clone(), false));
         }
         self.record_end(&session).await.map_err(|error| {
@@ -352,8 +359,7 @@ impl AuthenticationModule for EmailAuthenticationModule {
 /// Changes when all sessions of the user are ended. The stored value is never shown, but everybody can read
 /// their own token.
 fn fingerprint(user: &KnownUser) -> String {
-    let hash = Sha256::digest(&user.sessions);
-    hash.iter().map(|byte| format!("{byte:02x}")).collect()
+    hex(&Sha256::digest(&user.sessions))
 }
 
 #[cfg(test)]

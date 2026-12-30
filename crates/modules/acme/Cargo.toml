@@ -10,6 +10,7 @@ blcks-module.workspace = true
 blcks-module-cluster.workspace = true
 blcks-raft.workspace = true
 blcks-settings.workspace = true
+blcks-tls.workspace = true
 hyper-rustls = { version = "0.27.11", default-features = false, features = ["http1", "ring", "tls12"] }
 hyper-util = { version = "0.1.22", features = ["client-legacy", "tokio"] }
 # Orders certificates
@@ -23,12 +24,10 @@ thiserror.workspace = true
 time = { version = "0.3", features = ["formatting"] }
 tokio = { workspace = true, features = ["sync", "time"] }
 uuid.workspace = true
-webpki-roots = "1.0.12"
 x509-parser = "0.18"
 
 [dev-dependencies]
-blcks-core.workspace = true
-blcks-encryption.workspace = true
+blcks-module-cluster = { workspace = true, features = ["testing"] }
 blcks-module-settings.workspace = true
 rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
 tempfile.workspace = true

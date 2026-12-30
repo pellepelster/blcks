@@ -12,13 +12,12 @@ use blcks_encryption::envelope::StorageKey;
 use blcks_module::{
     BoxError, ControllerDataDirectory, Module, Progress, SettingsSource, UserSettingsSource,
 };
-use blcks_module_cluster::{RaftClusterModule, storage};
+use blcks_module_cluster::testing;
 use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_openrouter::OpenRouterModule;
-use blcks_raft::{KeyValueStore, Member, Node, PreSharedKey};
+use blcks_raft::{KeyValueStore, Node};
 use blcks_settings::Settings;
 use tempfile::TempDir;
-use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::time::sleep;
 
@@ -29,32 +28,11 @@ fn secret() -> Secret {
 /// The node gets its own runtime, so that shutting it down stops the node like a crash would.
 async fn start(directory: &Path) -> (Runtime, Arc<Node>) {
     let runtime = Runtime::new().unwrap();
-    let directory = ControllerDataDirectory::new(directory);
+    let directory = directory.to_path_buf();
     let node = runtime
         .spawn(async move {
-            let key = StorageKey::derive(&secret());
-            // The database stays locked until a stopped node is gone completely.
-            let mut storage = storage::open(&directory, &key);
-            for _ in 0..50 {
-                if storage.is_ok() {
-                    break;
-                }
-                sleep(Duration::from_millis(100)).await;
-                storage = storage::open(&directory, &key);
-            }
-            let member = Member {
-                node_id: "node".to_string(),
-                address: None,
-            };
-            let key = PreSharedKey::derive(&secret());
-            let node = Node::start(storage.unwrap(), key, member, true, NodeHealth::default())
-                .await
-                .unwrap();
-            let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-            let cluster = RaftClusterModule {
-                node: node.clone(),
-                listener,
-            };
+            let cluster = testing::start_node(&directory, NodeHealth::default()).await;
+            let node = cluster.node.clone();
             tokio::spawn(Arc::new(cluster).start());
             node
         })

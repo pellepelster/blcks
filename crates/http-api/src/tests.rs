@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::future::pending;
+use std::net::IpAddr;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -22,10 +23,9 @@ use blcks_module::{
     ControllerDataDirectory, Health, HealthStatus, ModuleGroup, ModuleId, ModuleType, module_key,
 };
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
-use blcks_module_cluster::storage;
+use blcks_module_cluster::testing;
 use blcks_module_settings::{KnownModule, SettingsFromFile};
 use blcks_module_users::UsersModule;
-use blcks_raft::{Member, PreSharedKey};
 use blcks_settings::{Setting, SettingType, Settings};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
@@ -142,18 +142,8 @@ async fn start_with(
     modules: &[TestModule],
     settings_from_file: SettingsFromFile,
 ) -> Started {
-    let secret = Secret::new("fedcba9876543210".repeat(2)).unwrap();
-    let directory = ControllerDataDirectory::new(directory.path());
-    let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
-    let member = Member {
-        node_id: "node".to_string(),
-        address: None,
-    };
     let mut registry = Registry::default();
-    let key = PreSharedKey::derive(&secret);
-    let node = (Node::start(storage, key, member, true, registry.health()).await).unwrap();
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let cluster = RaftClusterModule { node, listener };
+    let cluster = testing::start_node(directory.path(), registry.health()).await;
     let cluster = registry.start(cluster, pending()).await.unwrap();
     let settings = SettingsModule::new(&cluster, settings_from_file);
     let settings = registry.start(settings, pending()).await.unwrap();
@@ -241,7 +231,11 @@ impl AuthenticationModule for TestModule {
         Ok(LoginStep::form(Vec::new()))
     }
 
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
+    async fn complete_login(
+        &self,
+        _: IpAddr,
+        answer: LoginAnswer,
+    ) -> Result<LoginProgress, LoginError> {
         let password = answer.get("password").ok_or(LoginError::Rejected)?;
         if password == "next" {
             let code = LoginField {
@@ -390,6 +384,7 @@ async fn everything_below_v1_needs_a_token() {
         assert_eq!(status, StatusCode::NOT_FOUND);
 
         let accepted = format!("Bearer {TOKEN}");
+        let lower_case = format!("bearer {TOKEN}");
         let wrong = format!("Bearer {TOKEN}0");
         let basic = format!("Basic {TOKEN}");
         for (method, path) in requests {
@@ -413,7 +408,9 @@ async fn everything_below_v1_needs_a_token() {
                 .await
                 .status();
             assert_ne!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
-            // The admin token can not make the session of an app (SESSION-1).
+            let other = send(&router, &method, &path, Some(&lower_case)).await;
+            assert_eq!(other.status(), status, "{method} {path}");
+            // The admin token can not make the session of an app (SECURITY-1).
             let is_forbidden = method == Method::POST && path.starts_with("/v1/session/app");
             let forbidden = status == StatusCode::FORBIDDEN;
             assert_eq!(forbidden, is_forbidden, "{method} {path}");
@@ -451,7 +448,7 @@ async fn each_endpoint_needs_a_principal() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
         let status = send(&authenticated, method, &path, None).await.status();
         assert_ne!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
-        // Only the session of an app needs a token that has one (SESSION-1).
+        // Only the session of an app needs a token that has one (SECURITY-1).
         let is_forbidden = *method == Method::POST && path.starts_with("/session/app");
         let forbidden = status == StatusCode::FORBIDDEN;
         assert_eq!(forbidden, is_forbidden, "{method} {path}");
@@ -1164,7 +1161,7 @@ async fn settings_2_each_user_has_own_settings() {
 }
 
 #[tokio::test]
-async fn session_1_a_session_starts_the_one_of_an_app() {
+async fn security_1_a_session_starts_the_one_of_an_app() {
     let directory = TempDir::new().unwrap();
     let router = router(api(&directory, false).await);
     let start = async |token: &str| {
@@ -1183,7 +1180,7 @@ async fn session_1_a_session_starts_the_one_of_an_app() {
 }
 
 #[tokio::test]
-async fn session_1_an_app_logs_in_once_with_the_code_of_a_user() {
+async fn security_1_an_app_logs_in_once_with_the_code_of_a_user() {
     const CODE: &str = "/v1/session/app/code";
     let directory = TempDir::new().unwrap();
     let router = router(api(&directory, false).await);

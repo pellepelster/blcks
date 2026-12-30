@@ -1,6 +1,5 @@
 //! Sends requests to OpenRouter. Errors never contain the key, what was sent or what was answered.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine;
@@ -8,8 +7,6 @@ use base64::engine::general_purpose::STANDARD;
 use blcks_module::BoxError;
 use reqwest::redirect::Policy;
 use reqwest::{Client as HttpClient, RequestBuilder, Response, StatusCode, Url};
-use rustls::crypto::ring;
-use rustls::{ClientConfig, RootCertStore};
 use serde_json::{Value, json};
 
 const URL: &str = "https://openrouter.ai/api/v1";
@@ -67,15 +64,7 @@ impl Client {
     }
 
     pub(crate) fn with_url(url: &str, https_only: bool) -> Result<Self, BoxError> {
-        // Included in the program, because the system does not always have certificates.
-        let roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        // The same as for emails, so that the program contains only one.
-        #[allow(deprecated)]
-        let provider = Arc::new(ring::default_provider());
-        let tls = ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+        let tls = blcks_tls::client_config(blcks_tls::web_roots())?;
         let http = HttpClient::builder()
             .tls_backend_preconfigured(tls)
             .https_only(https_only)

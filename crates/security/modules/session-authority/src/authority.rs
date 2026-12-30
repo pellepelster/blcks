@@ -40,7 +40,7 @@ pub struct Session {
     /// In seconds since 1970. Only `None` for an app session.
     #[serde(rename = "exp", default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<u64>,
-    /// Whether this is the session of an app (SESSION-1).
+    /// Whether this is the session of an app (SECURITY-1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub app: bool,
 }
@@ -101,7 +101,7 @@ impl SessionAuthority {
         }
     }
 
-    /// Starts a session of an app for whom this session belongs to, which does not expire (SESSION-1). `None`
+    /// Starts a session of an app for whom this session belongs to, which does not expire (SECURITY-1). `None`
     /// if it is itself one of an app.
     pub fn start_app(&self, session: &Session) -> Option<Token> {
         if session.app {
@@ -201,7 +201,7 @@ mod tests {
     }
 
     #[test]
-    fn session_1_the_session_of_an_app_does_not_expire() {
+    fn security_1_the_session_of_an_app_does_not_expire() {
         let token = first().start(EMAIL, "ada".to_string(), Some("a".to_string()));
         let session = first().read(EMAIL, token.value.as_bytes()).unwrap();
         let app = first().start_app(&session).unwrap();

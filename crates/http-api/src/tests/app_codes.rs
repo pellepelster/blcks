@@ -22,7 +22,7 @@ async fn start(directory: &TempDir) -> (AppCodes, AppCodes, KeyValueStore) {
 }
 
 #[tokio::test]
-async fn session_1_a_code_works_once_on_all_nodes() {
+async fn security_1_a_code_works_once_on_all_nodes() {
     let directory = TempDir::new().unwrap();
     let (codes, other, _) = start(&directory).await;
     let code = codes.create("a", b"token of a", NOW).await.unwrap();

@@ -1,7 +1,5 @@
 //! Which domains can have a certificate.
 
-use blcks_base::problem_of_id;
-
 /// Why there can not be a certificate for this domain, `None` if there can. Expects lower case letters.
 pub(crate) fn problem_of_domain(domain: &str) -> Option<&'static str> {
     if domain.is_empty() {
@@ -11,9 +9,11 @@ pub(crate) fn problem_of_domain(domain: &str) -> Option<&'static str> {
         return Some("it is too long");
     }
     let labels: Vec<_> = domain.split('.').collect();
-    // Labels can also start with a digit.
-    let is_valid =
-        |label: &&str| problem_of_id(&format!("a{label}")).is_none() && !label.starts_with('-');
+    // Unlike an id (NAMING-1), a label can also start with a digit.
+    let is_known = |byte: u8| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-');
+    let is_valid = |label: &&str| {
+        label.bytes().all(is_known) && !label.starts_with('-') && !label.ends_with('-')
+    };
     if labels.len() < 2
         || !labels
             .iter()
@@ -36,7 +36,9 @@ mod tests {
 
     #[test]
     fn only_full_names_can_have_a_certificate() {
+        let [longest, too_long] = [63, 64].map(|length| format!("{}.org", "a".repeat(length)));
         for domain in [
+            &longest,
             "blcks.example.org",
             "example.org",
             "xn--bcher-kva.example",
@@ -61,6 +63,7 @@ mod tests {
             "EXAMPLE.org",
             "a b.org",
             "bücher.example",
+            &too_long,
             &long,
         ] {
             assert!(problem_of_domain(domain).is_some(), "{domain}");

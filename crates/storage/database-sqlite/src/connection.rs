@@ -1,11 +1,11 @@
 //! Connections to encrypted databases, and what their errors mean.
 
-use std::fmt::Write as _;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 use std::sync::Once;
 use std::time::Duration;
 
+use blcks_base::push_hex;
 use blcks_encryption::envelope::invalid_data;
 use blcks_encryption::{KEY, Key};
 use blcks_module::BoxError;
@@ -46,9 +46,7 @@ pub(crate) fn open_file(path: &Path, key: &Key) -> rusqlite::Result<Connection> 
     // Has the length of a key, so SQLCipher does not derive one from it.
     let mut statement = Zeroizing::new(String::with_capacity(2 * KEY + 32));
     statement.push_str("PRAGMA key = \"x'");
-    for byte in key.as_bytes() {
-        let _ = write!(statement, "{byte:02x}");
-    }
+    push_hex(&mut statement, key.as_bytes());
     statement.push_str("'\";");
     connection.execute_batch(&statement)?;
 

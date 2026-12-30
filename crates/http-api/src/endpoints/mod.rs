@@ -26,7 +26,11 @@ use crate::ApiState;
 use crate::gate::{Endpoint, LoginEndpoint};
 use crate::openapi;
 
-type ApiError = (StatusCode, String);
+pub(crate) type ApiError = (StatusCode, String);
+
+pub(crate) fn unexpected(error: impl ToString) -> ApiError {
+    (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+}
 
 /// The part of a path that only administrators can use.
 const ADMIN: &str = "admin";

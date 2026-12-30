@@ -1,6 +1,8 @@
 //! Allows to log in with the admin token of the config file, which allows everything. It is a bearer
 //! token itself, so it can also be used without a login.
 
+use std::net::IpAddr;
+
 use async_trait::async_trait;
 use blcks_authentication::{
     AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,
@@ -61,7 +63,11 @@ impl AuthenticationModule for AdminTokenAuthenticationModule {
     }
 
     /// Returns the admin token itself.
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
+    async fn complete_login(
+        &self,
+        _: IpAddr,
+        answer: LoginAnswer,
+    ) -> Result<LoginProgress, LoginError> {
         // It never contains spaces, but they are easily copied with it.
         let token = answer.get(TOKEN).ok_or(LoginError::Rejected)?.trim();
         self.authenticate(token.as_bytes()).await?;
@@ -87,6 +93,8 @@ impl AuthenticationModule for AdminTokenAuthenticationModule {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const CLIENT: IpAddr = IpAddr::V4(std::net::Ipv4Addr::LOCALHOST);
 
     const ADMIN_TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
@@ -123,7 +131,7 @@ mod tests {
         assert!(field.secret);
         let log_in = async |token: &str| {
             module()
-                .complete_login([(&*field.name, token)].into())
+                .complete_login(CLIENT, [(&*field.name, token)].into())
                 .await
         };
         for right in [ADMIN_TOKEN, &format!(" {ADMIN_TOKEN}\n")] {
@@ -136,7 +144,7 @@ mod tests {
         for wrong in ["", "wrong", "0123456789abcdef 0123456789abcdef"] {
             assert_eq!(log_in(wrong).await.err(), Some(LoginError::Rejected));
         }
-        let empty = module().complete_login([].into()).await;
+        let empty = module().complete_login(CLIENT, [].into()).await;
         assert_eq!(empty.err(), Some(LoginError::Rejected));
     }
 }

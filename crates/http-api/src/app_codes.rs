@@ -1,4 +1,4 @@
-//! Codes that logged-in users show to one of their apps, which gets its own session for it (SESSION-1). They
+//! Codes that logged-in users show to one of their apps, which gets its own session for it (SECURITY-1). They
 //! work on all nodes, but only once.
 
 use std::time::Duration;

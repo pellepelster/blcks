@@ -1,6 +1,8 @@
 //! Allows to log in with credentials that everybody knows, so it must only be used for development.
 //! Returns a JWT.
 
+use std::net::IpAddr;
+
 use async_trait::async_trait;
 use blcks_authentication::{
     AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,
@@ -63,7 +65,11 @@ impl AuthenticationModule for DummyUserAuthenticationModule {
     }
 
     /// Does not need a constant duration, because the credentials are no secret.
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
+    async fn complete_login(
+        &self,
+        _: IpAddr,
+        answer: LoginAnswer,
+    ) -> Result<LoginProgress, LoginError> {
         if (answer.get("username"), answer.get("password")) != (Some(USER), Some(PASSWORD)) {
             return Err(LoginError::Rejected);
         }
@@ -90,6 +96,8 @@ mod tests {
 
     use super::*;
 
+    const CLIENT: IpAddr = IpAddr::V4(std::net::Ipv4Addr::LOCALHOST);
+
     fn module() -> DummyUserAuthenticationModule {
         let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
         DummyUserAuthenticationModule::new(SessionAuthority::derive(&secret))
@@ -97,7 +105,7 @@ mod tests {
 
     async fn log_in(module: &DummyUserAuthenticationModule) -> Token {
         let answer = [("username", USER), ("password", PASSWORD)].into();
-        match module.complete_login(answer).await {
+        match module.complete_login(CLIENT, answer).await {
             Ok(LoginProgress::Finished(token)) => token,
             _ => panic!("the login is not finished"),
         }
@@ -131,14 +139,16 @@ mod tests {
             ("user2", PASSWORD),
         ] {
             let answer = [("username", user), ("password", password)].into();
-            let result = module.complete_login(answer).await;
+            let result = module.complete_login(CLIENT, answer).await;
             assert_eq!(
                 result.err(),
                 Some(LoginError::Rejected),
                 "{user}:{password}"
             );
         }
-        let result = module.complete_login([("username", USER)].into()).await;
+        let result = module
+            .complete_login(CLIENT, [("username", USER)].into())
+            .await;
         assert_eq!(result.err(), Some(LoginError::Rejected));
     }
 }

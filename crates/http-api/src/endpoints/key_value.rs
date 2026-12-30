@@ -8,9 +8,9 @@ use axum::http::StatusCode;
 use blcks_module_settings::ModuleSettingsStore;
 use blcks_raft::WriteError;
 
-use super::ApiError;
+use super::{ApiError, unexpected};
 use crate::ApiState;
-use crate::openapi::{empty, path_parameter, text};
+use crate::openapi::{empty, path_parameter, text, unexpected_error};
 
 /// Reads the data of this node, which can lag behind the leader.
 pub(super) async fn read(
@@ -21,7 +21,7 @@ pub(super) async fn read(
     api.key_value
         .get(key)
         .await
-        .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
+        .map_err(unexpected)?
         .ok_or((StatusCode::NOT_FOUND, "key not found".to_string()))
 }
 
@@ -76,7 +76,7 @@ fn with_key(operation: TransformOperation<'_>) -> TransformOperation<'_> {
         operation,
         "The request is not valid UTF-8, or the key belongs to the settings.",
     );
-    text::<500>(operation, "The reason of an unexpected error.")
+    unexpected_error(operation)
 }
 
 fn changes(operation: TransformOperation<'_>) -> TransformOperation<'_> {

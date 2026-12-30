@@ -1,9 +1,9 @@
 //! What all nodes know about the certificate, below the key of the module (DATA-5).
 
-use std::fmt::Write;
 use std::io;
 
 use async_trait::async_trait;
+use blcks_base::hex;
 use blcks_module::{BoxError, ModuleId, ModuleType};
 use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule};
 use blcks_raft::WriteError;
@@ -58,6 +58,9 @@ pub(crate) struct State {
     entries: ModuleEntriesStore,
     /// By the hash of the token, because this is a valid name (NAMING-1).
     proofs: ModuleEntriesStore,
+    /// A certificate can not be stored, as if there was no majority.
+    #[cfg(test)]
+    pub(crate) fails: std::sync::atomic::AtomicBool,
 }
 
 impl State {
@@ -65,6 +68,8 @@ impl State {
         Self {
             entries: cluster.entries_of(module_type, ModuleId::DEFAULT, "state"),
             proofs: cluster.entries_of(module_type, ModuleId::DEFAULT, "proofs"),
+            #[cfg(test)]
+            fails: std::sync::atomic::AtomicBool::default(),
         }
     }
 
@@ -73,6 +78,10 @@ impl State {
     }
 
     pub(crate) async fn set_certificate(&self, certificate: &Stored) -> Result<(), WriteError> {
+        #[cfg(test)]
+        if self.fails.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(WriteError::NoLeader);
+        }
         self.write(CERTIFICATE, certificate).await
     }
 
@@ -185,11 +194,10 @@ impl State {
         Ok(())
     }
 
+    /// Also `None` if it is damaged, so that it is replaced.
     async fn read<T: DeserializeOwned>(&self, name: &str) -> io::Result<Option<T>> {
         let stored = self.entries.get(name).await?;
-        // The error could contain a part of a key.
-        let damaged = |_| io::Error::other(format!("the stored {name} is damaged"));
-        (stored.map(|stored| serde_json::from_str(&stored).map_err(damaged))).transpose()
+        Ok(stored.and_then(|stored| serde_json::from_str(&stored).ok()))
     }
 
     async fn write(&self, name: &str, value: &impl Serialize) -> Result<(), WriteError> {
@@ -213,11 +221,5 @@ impl Order {
 
 /// Starts with a letter (NAMING-1).
 fn name_of(token: &str) -> String {
-    let hash = Sha256::digest(token.as_bytes());
-    hash.iter()
-        .take(16)
-        .fold("t".to_string(), |mut name, byte| {
-            let _ = write!(name, "{byte:02x}");
-            name
-        })
+    format!("t{}", hex(&Sha256::digest(token.as_bytes())[..16]))
 }

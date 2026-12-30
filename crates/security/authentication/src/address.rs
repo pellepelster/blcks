@@ -1,5 +1,6 @@
 //! Email addresses of those who can log in.
 
+use blcks_base::hex;
 use lettre::Address;
 use sha2::{Digest, Sha256};
 
@@ -14,8 +15,7 @@ pub fn parse_address(address: &str) -> Option<String> {
 /// the address. Starts with a letter (NAMING-1).
 pub fn account_id(address: &str) -> String {
     let hash = Sha256::digest(address);
-    let hex = hash.iter().take(16).map(|byte| format!("{byte:02x}"));
-    format!("u{}", hex.collect::<String>())
+    format!("u{}", hex(&hash[..16]))
 }
 
 #[cfg(test)]

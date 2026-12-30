@@ -811,3 +811,21 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         }),
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_when_there_is_no_room_and_when_to_try_again() {
+        for (error, status, retry_after) in [
+            (GroceryError::NoRoom(&texts::NO_ROOM), 507, None),
+            (GroceryError::Busy, 503, Some("1")),
+        ] {
+            let response = Failure::of(error, Language::English).into_response();
+            assert_eq!(response.status().as_u16(), status);
+            let header = response.headers().get(header::RETRY_AFTER);
+            assert_eq!(header.map(|value| value.to_str().unwrap()), retry_after);
+        }
+    }
+}

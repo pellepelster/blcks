@@ -144,28 +144,53 @@ impl Setting {
     }
 }
 
+/// What is wrong with a value. Never contains the value.
+pub enum Problem<'a> {
+    UnknownSetting,
+    Wrong {
+        setting: &'a Setting,
+        reason: String,
+    },
+}
+
+/// The values as they are stored, and everything that is wrong. `check` can refuse more of them, with the
+/// reason.
+pub fn accept_with<'a>(
+    settings: &[&'a Setting],
+    values: &Map<String, Value>,
+    check: impl Fn(&Setting) -> Result<(), String>,
+) -> (SettingChanges, Vec<Problem<'a>>) {
+    let mut changes = SettingChanges::new();
+    let mut problems = Vec::new();
+    for (name, value) in values {
+        let setting = settings
+            .iter()
+            .find(|setting| setting.name.as_str() == name);
+        let Some(&setting) = setting else {
+            problems.push(Problem::UnknownSetting);
+            continue;
+        };
+        match check(setting).and_then(|()| setting.change(value)) {
+            Ok(value) => {
+                changes.insert(setting.name.clone(), value);
+            }
+            Err(reason) => problems.push(Problem::Wrong { setting, reason }),
+        }
+    }
+    (changes, problems)
+}
+
 /// The values as they are stored, or everything that is wrong with them. The messages never contain values.
 pub fn accept(
     settings: &[&Setting],
     values: &Map<String, Value>,
 ) -> Result<SettingChanges, Vec<String>> {
-    let mut changes = SettingChanges::new();
-    let mut problems = Vec::new();
-    for (name, value) in values {
-        let Some(setting) = settings
-            .iter()
-            .find(|setting| setting.name.as_str() == name)
-        else {
-            problems.push("There is a value for an unknown setting.".to_string());
-            continue;
-        };
-        match setting.change(value) {
-            Ok(value) => {
-                changes.insert(setting.name.clone(), value);
-            }
-            Err(problem) => problems.push(format!("{}: {problem}.", setting.label)),
-        }
-    }
+    let (changes, problems) = accept_with(settings, values, |_| Ok(()));
+    let text = |problem| match problem {
+        Problem::UnknownSetting => "There is a value for an unknown setting.".to_string(),
+        Problem::Wrong { setting, reason } => format!("{}: {reason}.", setting.label),
+    };
+    let problems: Vec<_> = problems.into_iter().map(text).collect();
     if problems.is_empty() {
         Ok(changes)
     } else {

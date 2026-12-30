@@ -19,7 +19,6 @@ use axum::response::{IntoResponse, Redirect, Response};
 use blcks_base::ConnectionLimit;
 use blcks_module_acme::{AcmeModule, Offer};
 use rustls::ServerConfig;
-use rustls::crypto::ring;
 use rustls::server::{ClientHello, ResolvesServerCert};
 use rustls::sign::CertifiedKey;
 use tokio::net::{TcpListener, TcpStream};
@@ -228,10 +227,7 @@ fn https_url(domain: &str, port: u16, uri: &Uri) -> String {
 }
 
 fn tls_config(offer: watch::Receiver<Offer>) -> Arc<ServerConfig> {
-    // The same as for all other connections, so that the program contains only one.
-    #[allow(deprecated)]
-    let provider = Arc::new(ring::default_provider());
-    let mut config = ServerConfig::builder_with_provider(provider)
+    let mut config = ServerConfig::builder_with_provider(blcks_tls::provider())
         .with_safe_default_protocol_versions()
         .expect("the provider supports them")
         .with_no_client_auth()

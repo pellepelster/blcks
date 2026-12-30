@@ -9,9 +9,8 @@ use blcks_module::{ModuleId, ModuleType};
 use blcks_raft::{KeyValueStore, WriteError};
 use serde::{Deserialize, Serialize};
 
-use tokio::time::sleep;
-
-use crate::keys::{MAX_ATTEMPTS, PREFIX, RETRY_DELAY, key_of};
+use crate::ModuleEntriesStore;
+use crate::keys::{PREFIX, key_of};
 
 /// How long expired data is still stored, in seconds. So that a node whose clock is behind does not take it
 /// for data that never existed.
@@ -105,20 +104,8 @@ impl UserDataStore {
         let Ok(key) = self.key(key.into()) else {
             return Ok(false);
         };
-        let mut attempts = 1;
-        loop {
-            let Some(stored) = self.store.get(key.clone()).await.map_err(failed)? else {
-                return Ok(false);
-            };
-            let value = change(&stored).map_err(WriteError::Failed)?;
-            match (self.store.replace(key.clone(), Some(stored), value)).await {
-                Err(WriteError::Changed) if attempts < MAX_ATTEMPTS => {
-                    attempts += 1;
-                    sleep(RETRY_DELAY).await;
-                }
-                result => return result.map(|()| true),
-            }
-        }
+        let change = |stored: Option<&str>| stored.map(&change).transpose();
+        self.store.update(key, change).await
     }
 
     /// Also succeeds if there is nothing, because this node possibly does not know it yet.
@@ -248,9 +235,22 @@ impl UserDataCleaner {
     /// Everything that this node knows about, in all lists of all modules, also the account itself. Succeeds
     /// if there is nothing.
     pub async fn delete(&self, user: &str) -> Result<(), WriteError> {
+        self.delete_without(user, None).await
+    }
+
+    /// The same, but keeps the entry of the user in this list.
+    pub async fn delete_others(
+        &self,
+        user: &str,
+        kept: &ModuleEntriesStore,
+    ) -> Result<(), WriteError> {
+        self.delete_without(user, Some(&kept.key(user))).await
+    }
+
+    async fn delete_without(&self, user: &str, kept: Option<&str>) -> Result<(), WriteError> {
         for (key, _) in self.0.list(PREFIX.to_string()).await.map_err(failed)? {
             // modules/<type>/<id>/<list>/<user>, possibly with /<name>
-            if key.split('/').nth(4) == Some(user) {
+            if key.split('/').nth(4) == Some(user) && kept != Some(&*key) {
                 self.0.delete(key).await?;
             }
         }

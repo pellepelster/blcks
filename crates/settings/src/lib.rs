@@ -7,6 +7,6 @@ mod name;
 mod tests;
 mod values;
 
-pub use self::description::{Choice, Setting, SettingType, accept};
+pub use self::description::{Choice, Problem, Setting, SettingType, accept, accept_with};
 pub use self::name::SettingName;
 pub use self::values::{SettingChanges, Settings};

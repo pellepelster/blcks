@@ -1,5 +1,6 @@
 //! Stores the admin settings of one module on all nodes (MODULE-6, SETTINGS-1).
 
+use std::collections::BTreeMap;
 use std::io;
 
 use async_trait::async_trait;
@@ -7,8 +8,9 @@ use blcks_module::{BoxError, EnabledSetting, ModuleId, ModuleType, SettingsSourc
 use blcks_module_cluster::keys::{PREFIX, key_of};
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, SettingName, Settings};
+use serde_json::Value;
 
-use crate::store::SettingsStore;
+use crate::store::{SettingsStore, unless_damaged};
 
 /// Where older versions stored all settings of a module. Can still have secrets.
 const OLD_PREFIX: &str = "settings/";
@@ -72,10 +74,26 @@ impl ModuleSettingsStore {
 
     /// All settings, also while the module is turned off.
     pub async fn get(&self) -> io::Result<Settings> {
-        let mut values = self.store.get_object(&self.key).await?;
+        let values = self.store.get_object(&self.key).await?;
         let enabled = self.store.get(&self.key, &EnabledSetting::NAME).await?;
+        Ok(self.settings_with(values, enabled))
+    }
+
+    /// The same, but damaged settings have their defaults, so that an administrator can save them again. Only
+    /// to show and change them: a module must not run with them.
+    pub async fn get_to_change(&self) -> io::Result<Settings> {
+        let values = unless_damaged(self.store.get_object(&self.key).await)?;
+        let enabled = self.store.get(&self.key, &EnabledSetting::NAME).await;
+        Ok(self.settings_with(values, unless_damaged(enabled)?))
+    }
+
+    fn settings_with(
+        &self,
+        mut values: BTreeMap<SettingName, Value>,
+        enabled: Option<Value>,
+    ) -> Settings {
         values.extend(enabled.map(|enabled| (EnabledSetting::NAME, enabled)));
-        Ok(Settings::new(values).with(&self.from_file))
+        Settings::new(values).with(&self.from_file)
     }
 
     /// Changes some settings. The module is only on while it has all that it needs, also if only a part can
@@ -137,6 +155,8 @@ impl SettingsSource for ModuleSettingsStore {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::Ordering;
+
     use blcks_settings::{Setting, SettingType, accept};
     use serde_json::{Value, json};
     use tempfile::TempDir;
@@ -299,12 +319,10 @@ mod tests {
         let store = of(&pairs, FIRST, ModuleId::DEFAULT);
         let save = async |values| save(&store, values).await;
         // The other settings can not be changed.
-        let damaged = pairs.set("modules/first/default".to_string(), "private".to_string());
-        damaged.await.unwrap();
+        store.store.fails.store(true, Ordering::Relaxed);
         let on = json!({ "enabled": true, "key": "k" });
         let error = save(on).await.unwrap_err();
         assert!(matches!(error, SaveError::NotSaved(_)), "{error}");
-        assert!(!error.to_string().contains("private"));
         assert!(!store.is_on().await.unwrap());
 
         save(json!({ "enabled": true })).await.unwrap();
@@ -315,5 +333,33 @@ mod tests {
         assert!(!store.is_on().await.unwrap());
         let error = save(json!({ "key": "k" })).await.unwrap_err();
         assert!(matches!(error, SaveError::NotSaved(_)), "{error}");
+    }
+
+    #[tokio::test]
+    async fn damaged_settings_can_be_saved_again() {
+        let directory = TempDir::new().unwrap();
+        let pairs = start(&directory).await;
+        let store = of(&pairs, FIRST, ModuleId::DEFAULT);
+        for key in ["modules/first/default", "modules/first/default/enabled"] {
+            pairs
+                .set(key.to_string(), "private".to_string())
+                .await
+                .unwrap();
+        }
+        // The module does not run with them.
+        for error in [
+            store.get().await.err().unwrap().to_string(),
+            store.is_on().await.err().unwrap().to_string(),
+        ] {
+            assert_eq!(error, "the stored settings are damaged");
+        }
+        let shown = store.get_to_change().await.unwrap();
+        assert!(!ON.is_on(&shown) && shown.text(&KEY).is_empty());
+
+        save(&store, json!({ "enabled": true, "key": "k" }))
+            .await
+            .unwrap();
+        let settings = store.get().await.unwrap();
+        assert!(ON.is_on(&settings) && settings.text(&KEY) == "k");
     }
 }

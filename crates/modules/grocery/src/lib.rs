@@ -20,10 +20,11 @@ mod values;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_authentication::{UserDirectory, parse_address};
+use blcks_base::time_since_1970;
 use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
@@ -255,10 +256,7 @@ impl GroceryModule {
         users: Arc<dyn UserDirectory>,
         user_settings: impl UserSettingsSource,
     ) -> Self {
-        let now = || {
-            let now = SystemTime::now().duration_since(UNIX_EPOCH);
-            now.map_or(0, |now| now.as_millis() as i64)
-        };
+        let now = || time_since_1970().as_millis() as i64;
         Self::with_clock(
             storage,
             settings,

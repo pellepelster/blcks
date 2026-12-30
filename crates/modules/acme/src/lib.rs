@@ -13,10 +13,11 @@ mod tests;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use std::{fmt, io};
 
 use async_trait::async_trait;
+use blcks_base::time_since_1970;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::RaftClusterModule;
@@ -30,7 +31,7 @@ use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 use uuid::Uuid;
 
-use self::authority::{AcmeClient, Authority};
+use self::authority::{AcmeClient, Authority, Issued, OrderError};
 pub use self::authority::{AcmeServer, InvalidServer};
 use self::certificate::Certificate;
 use self::domain::problem_of_domain;
@@ -143,6 +144,8 @@ pub struct AcmeModule {
     /// The last one that was read, so that it is not parsed each time.
     certificate: Mutex<Option<Arc<Certificate>>>,
     renewal: Mutex<Option<Renewal>>,
+    /// A new certificate that could not be stored yet, e.g. because there was no majority. Only in memory.
+    unsaved: Mutex<Option<Stored>>,
     /// Why a port of this node can not be used.
     port_problems: Mutex<BTreeMap<u16, String>>,
 }
@@ -189,6 +192,7 @@ impl AcmeModule {
             offer: watch::Sender::default(),
             certificate: Mutex::default(),
             renewal: Mutex::default(),
+            unsaved: Mutex::default(),
             port_problems: Mutex::default(),
         }
     }
@@ -225,7 +229,8 @@ impl AcmeModule {
         }
     }
 
-    /// The certificate of the cluster, if it is the wanted one and still valid.
+    /// The certificate of the cluster, if it is the wanted one and still valid. `None` if it is damaged, so
+    /// that it is replaced.
     async fn current(&self, wanted: &Wanted, now: u64) -> io::Result<Option<Arc<Certificate>>> {
         let Some(stored) = self.state.certificate().await? else {
             return Ok(None);
@@ -234,7 +239,10 @@ impl AcmeModule {
         let certificate = match &*last {
             Some(last) if last.stored == stored => last.clone(),
             _ => {
-                let certificate = Arc::new(Certificate::parse(stored)?);
+                let Ok(certificate) = Certificate::parse(stored) else {
+                    return Ok(None);
+                };
+                let certificate = Arc::new(certificate);
                 *last = Some(certificate.clone());
                 certificate
             }
@@ -262,8 +270,17 @@ impl AcmeModule {
         if let Some(certificate) = current {
             self.check_renewal(&certificate, &wanted, now).await;
             if now < self.renewed_at(&certificate) {
+                // Another node got one since.
+                self.unsaved.lock().unwrap().take();
                 return Ok(());
             }
+        }
+        // Not ordered again, because the server limits how many there can be.
+        let unsaved = self.unsaved.lock().unwrap().clone();
+        let unsaved = unsaved
+            .filter(|stored| stored.domain == wanted.domain && stored.server == wanted.server);
+        if let Some(stored) = unsaved {
+            return self.save(stored, &wanted, now).await;
         }
         if !self
             .state
@@ -280,12 +297,8 @@ impl AcmeModule {
         }
         match result {
             Ok(stored) => {
-                self.state.set_certificate(&stored).await?;
-                let pause = Certificate::parse(stored)?.pause;
-                self.state.finish(&self.id, now + pause).await?;
-                println!("got a certificate for {}", wanted.domain);
-                let certificate = self.current(&wanted, now).await?;
-                self.publish(Some(&wanted), certificate.as_deref());
+                *self.unsaved.lock().unwrap() = Some(stored.clone());
+                self.save(stored, &wanted, now).await?;
             }
             Err(error) => {
                 eprintln!("could not get a certificate for {}: {error}", wanted.domain);
@@ -295,27 +308,41 @@ impl AcmeModule {
         Ok(())
     }
 
+    /// Gives a new certificate to all nodes.
+    async fn save(&self, stored: Stored, wanted: &Wanted, now: u64) -> Result<(), BoxError> {
+        self.state.set_certificate(&stored).await?;
+        self.unsaved.lock().unwrap().take();
+        let pause = Certificate::parse(stored)?.pause;
+        self.state.finish(&self.id, now + pause).await?;
+        println!("got a certificate for {}", wanted.domain);
+        let certificate = self.current(wanted, now).await?;
+        self.publish(Some(wanted), certificate.as_deref());
+        Ok(())
+    }
+
     async fn order(&self, wanted: &Wanted) -> Result<Stored, BoxError> {
         self.state.delete_proofs().await?;
-        let account = match self.state.account().await? {
-            Some(account) if account.server == wanted.server && account.email == wanted.email => {
-                account
-            }
-            _ => {
-                let credentials = self.authority.create_account(wanted).await?;
-                let account = Account {
-                    server: wanted.server.clone(),
-                    email: wanted.email.clone(),
-                    credentials,
-                };
-                // Also used again if the order fails, because the number of accounts is limited.
-                self.state.set_account(&account).await?;
-                account
-            }
+        let account = self
+            .state
+            .account()
+            .await?
+            .filter(|account| account.server == wanted.server && account.email == wanted.email);
+        let is_new = account.is_none();
+        let account = match account {
+            Some(account) => account,
+            None => self.create_account(wanted).await?,
         };
-        let issued = (self.authority)
-            .order(&account.credentials, &wanted.domain, &self.state)
-            .await?;
+        let mut issued = self.order_with(&account, wanted).await;
+        if let Err(OrderError::Account(error)) = &issued
+            && !is_new
+        {
+            eprintln!("a new account for certificates is needed: {error}");
+            let account = self.create_account(wanted).await?;
+            issued = self.order_with(&account, wanted).await;
+        }
+        let issued = issued.map_err(|error| match error {
+            OrderError::Account(error) | OrderError::Failed(error) => error,
+        })?;
         let stored = Stored {
             domain: wanted.domain.clone(),
             server: wanted.server.clone(),
@@ -325,6 +352,22 @@ impl AcmeModule {
         // A certificate that can not be used must not replace the last one.
         Certificate::parse(stored.clone())?;
         Ok(stored)
+    }
+
+    async fn create_account(&self, wanted: &Wanted) -> Result<Account, BoxError> {
+        let account = Account {
+            server: wanted.server.clone(),
+            email: wanted.email.clone(),
+            credentials: self.authority.create_account(wanted).await?,
+        };
+        // Also used again if the order fails, because the number of accounts is limited.
+        self.state.set_account(&account).await?;
+        Ok(account)
+    }
+
+    async fn order_with(&self, account: &Account, wanted: &Wanted) -> Result<Issued, OrderError> {
+        let order = (self.authority).order(&account.credentials, &wanted.domain, &self.state);
+        order.await
     }
 
     /// The certificate is renewed anyway if this fails.
@@ -486,8 +529,7 @@ fn problems_of(settings: &Settings) -> Vec<String> {
 
 /// In seconds since 1970.
 fn now() -> u64 {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    now.unwrap_or_default().as_secs()
+    time_since_1970().as_secs()
 }
 
 fn to_text(time: u64) -> String {

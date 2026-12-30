@@ -6,7 +6,6 @@ edition.workspace = true
 [dependencies]
 async-trait.workspace = true
 blcks-base.workspace = true
-blcks-encryption.workspace = true
 blcks-module.workspace = true
 lettre.workspace = true
 schemars.workspace = true

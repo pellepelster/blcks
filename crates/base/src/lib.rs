@@ -3,6 +3,7 @@
 mod connections;
 
 use std::net::{IpAddr, Ipv6Addr};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub use self::connections::{ConnectionLimit, ConnectionSlot, CountedConnection};
 
@@ -42,6 +43,28 @@ pub fn client_of(address: IpAddr) -> IpAddr {
     match address.to_canonical() {
         IpAddr::V6(address) => Ipv6Addr::from_bits(address.to_bits() >> 64 << 64).into(),
         address => address,
+    }
+}
+
+/// How long ago 1970 began, zero if the clock of this computer is wrong and older than that.
+pub fn time_since_1970() -> Duration {
+    let time = SystemTime::now().duration_since(UNIX_EPOCH);
+    time.unwrap_or_default()
+}
+
+/// In lower case.
+pub fn hex(bytes: &[u8]) -> String {
+    let mut text = String::with_capacity(2 * bytes.len());
+    push_hex(&mut text, bytes);
+    text
+}
+
+/// Leaves no copy of a secret behind if the text already has room for two characters per byte.
+pub fn push_hex(text: &mut String, bytes: &[u8]) {
+    for byte in bytes {
+        for half in [byte >> 4, byte & 15] {
+            text.push(char::from_digit(half.into(), 16).expect("it is less than 16"));
+        }
     }
 }
 
@@ -87,5 +110,15 @@ mod tests {
             assert!(problem.contains(expected), "{name}: {problem}");
             assert!(std::panic::catch_unwind(|| check_id(name)).is_err());
         }
+    }
+
+    #[test]
+    fn hex_has_two_characters_for_each_byte() {
+        assert_eq!(hex(&[]), "");
+        assert_eq!(hex(&[0, 9, 10, 0x7f, 0xff]), "00090a7fff");
+        let mut text = String::with_capacity(8);
+        let before = text.as_ptr();
+        push_hex(&mut text, &[1, 2, 3, 4]);
+        assert_eq!((text.as_str(), text.as_ptr()), ("01020304", before));
     }
 }

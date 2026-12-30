@@ -96,11 +96,17 @@ impl<T: SettingsSource> SettingsSource for Arc<T> {
 
 /// Everything that an administrator can change of a module, first the one that turns it off.
 pub fn all_admin_settings(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
-    let enabled = module.enabled_setting().map(EnabledSetting::setting);
-    let settings = module
-        .admin_settings()
-        .map_or(&[][..], |described| described.settings);
+    with_enabled(module.enabled_setting(), module.admin_settings())
+}
+
+/// The setting that turns off a module, and then its others.
+pub fn with_enabled(
+    enabled: Option<&'static EnabledSetting>,
+    settings: Option<&'static ModuleSettings>,
+) -> Vec<&'static Setting> {
+    let settings = settings.map_or(&[][..], |described| described.settings);
     enabled
+        .map(EnabledSetting::setting)
         .into_iter()
         .chain(settings.iter().copied())
         .collect()

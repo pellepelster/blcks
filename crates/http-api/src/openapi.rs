@@ -58,7 +58,7 @@ pub(crate) fn finish(endpoints: Endpoints, modules: &[Arc<dyn Module>]) -> OpenA
                 extensions: Default::default(),
             };
             api.title("blcks")
-                .description("The API of a node. It can only be reached from the same machine.")
+                .description("The API of a node. Other machines can only reach it with HTTPS, while this is turned on.")
                 .version("v1")
                 .security_scheme(TOKEN, scheme)
         });
@@ -296,6 +296,22 @@ pub(crate) fn empty<'a, const STATUS: u16>(
     description: &str,
 ) -> TransformOperation<'a> {
     operation.response_with::<STATUS, (), _>(|response| response.description(description))
+}
+
+/// The errors of all endpoints that get JSON and describe errors with a text. `wrong` tells which JSON is not
+/// accepted.
+pub(crate) fn json_errors<'a>(
+    mut operation: TransformOperation<'a>,
+    wrong: &str,
+) -> TransformOperation<'a> {
+    operation = text::<400>(operation, "The content is no JSON.");
+    operation = text::<413>(operation, "The content is too large.");
+    operation = text::<415>(operation, "The type of the content is not JSON.");
+    text::<422>(operation, wrong)
+}
+
+pub(crate) fn unexpected_error(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+    text::<500>(operation, "The reason of an unexpected error.")
 }
 
 /// A response with a text, e.g. the reason of an error.

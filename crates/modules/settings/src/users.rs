@@ -9,7 +9,7 @@ use blcks_module_cluster::keys::key_of;
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, Settings};
 
-use crate::store::SettingsStore;
+use crate::store::{SettingsStore, unless_damaged};
 
 /// Follows the key of the module.
 const USER_SETTINGS: &str = "user-settings";
@@ -34,6 +34,12 @@ impl UserSettingsStore {
     pub async fn get(&self, account: &str) -> io::Result<Settings> {
         let values = self.store.get_object(&self.key(account)).await?;
         Ok(Settings::new(values))
+    }
+
+    /// The same, but damaged settings have their defaults, so that the user can save them again.
+    pub async fn get_to_change(&self, account: &str) -> io::Result<Settings> {
+        let values = self.store.get_object(&self.key(account)).await;
+        Ok(Settings::new(unless_damaged(values)?))
     }
 
     /// Changes some settings of one user, all of them or none.

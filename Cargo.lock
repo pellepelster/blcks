@@ -357,7 +357,6 @@ version = "0.0.2"
 dependencies = [
  "async-trait",
  "blcks-base",
- "blcks-encryption",
  "blcks-module",
  "lettre",
  "schemars",
@@ -432,6 +431,7 @@ dependencies = [
 name = "blcks-database-sqlite"
 version = "0.0.2"
 dependencies = [
+ "blcks-base",
  "blcks-core",
  "blcks-encryption",
  "blcks-module",
@@ -492,6 +492,7 @@ dependencies = [
  "blcks-module-users",
  "blcks-raft",
  "blcks-settings",
+ "blcks-tls",
  "futures-util",
  "hyper",
  "hyper-util",
@@ -529,13 +530,12 @@ version = "0.0.2"
 dependencies = [
  "async-trait",
  "blcks-base",
- "blcks-core",
- "blcks-encryption",
  "blcks-module",
  "blcks-module-cluster",
  "blcks-module-settings",
  "blcks-raft",
  "blcks-settings",
+ "blcks-tls",
  "hyper-rustls",
  "hyper-util",
  "instant-acme",
@@ -550,7 +550,6 @@ dependencies = [
  "time",
  "tokio",
  "uuid",
- "webpki-roots",
  "x509-parser",
 ]
 
@@ -586,6 +585,7 @@ version = "0.0.2"
 dependencies = [
  "async-trait",
  "blcks-authentication",
+ "blcks-base",
  "blcks-encryption",
  "blcks-module",
  "blcks-module-session-authority",
@@ -622,6 +622,7 @@ version = "0.0.2"
 dependencies = [
  "async-trait",
  "blcks-authentication",
+ "blcks-base",
  "blcks-core",
  "blcks-database-sqlite",
  "blcks-encryption",
@@ -668,14 +669,13 @@ dependencies = [
  "base64 0.23.1",
  "blcks-module",
  "blcks-settings",
+ "blcks-tls",
  "reqwest",
- "rustls",
  "schemars",
  "serde",
  "serde_json",
  "thiserror",
  "tokio",
- "webpki-roots",
 ]
 
 [[package]]
@@ -703,8 +703,6 @@ name = "blcks-module-settings"
 version = "0.0.2"
 dependencies = [
  "async-trait",
- "blcks-core",
- "blcks-encryption",
  "blcks-module",
  "blcks-module-cluster",
  "blcks-raft",
@@ -723,8 +721,6 @@ version = "0.0.2"
 dependencies = [
  "async-trait",
  "blcks-authentication",
- "blcks-core",
- "blcks-encryption",
  "blcks-module",
  "blcks-module-cluster",
  "blcks-raft",
@@ -790,6 +786,14 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "blcks-tls"
+version = "0.0.2"
+dependencies = [
+ "rustls",
+ "webpki-roots",
 ]
 
 [[package]]

@@ -1,16 +1,12 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use blcks_core::NodeHealth;
-use blcks_encryption::Secret;
-use blcks_encryption::envelope::StorageKey;
-use blcks_module::{ControllerDataDirectory, ModuleId};
-use blcks_module_cluster::storage;
+use blcks_module::ModuleId;
+use blcks_module_cluster::testing;
 use blcks_module_settings::{SettingsFromFile, SettingsModule};
-use blcks_raft::{KeyValueStore, Member, Node, PreSharedKey};
+use blcks_raft::KeyValueStore;
 use rcgen::{CertificateParams, KeyPair, date_time_ymd};
 use serde_json::json;
 use tempfile::TempDir;
-use tokio::net::TcpListener;
 
 use super::authority::{Issued, Proofs};
 use super::*;
@@ -26,6 +22,8 @@ const RENEWAL: u64 = START + 60 * DAY;
 struct TestAuthority {
     accounts: AtomicUsize,
     orders: AtomicUsize,
+    /// How many of the first accounts the server does not know anymore.
+    forgotten: AtomicUsize,
     fails: Mutex<bool>,
     hangs: Mutex<bool>,
     renewal: Mutex<Option<u64>>,
@@ -43,8 +41,11 @@ impl Authority for Arc<TestAuthority> {
         credentials: &str,
         domain: &str,
         proofs: &dyn Proofs,
-    ) -> Result<Issued, BoxError> {
-        assert!(credentials.starts_with("secret-account-"));
+    ) -> Result<Issued, OrderError> {
+        let number = credentials.strip_prefix("secret-account-").unwrap();
+        if number.parse::<usize>().unwrap() < self.forgotten.load(Ordering::Relaxed) {
+            return Err(OrderError::Account("the account does not exist".into()));
+        }
         self.orders.fetch_add(1, Ordering::Relaxed);
         proofs.publish("token", "proof").await?;
         if *self.hangs.lock().unwrap() {
@@ -82,28 +83,10 @@ struct Setup {
 impl Setup {
     async fn start() -> Self {
         let directory = TempDir::new().unwrap();
-        let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
-        let data = ControllerDataDirectory::new(directory.path());
-        let storage = storage::open(&data, &StorageKey::derive(&secret)).unwrap();
-        let member = Member {
-            node_id: "node".to_string(),
-            address: None,
-        };
-        let key = PreSharedKey::derive(&secret);
-        let node = Node::start(storage, key, member, true, NodeHealth::default()).await;
-        let node: Arc<Node> = node.unwrap();
-        let pairs = KeyValueStore::new(node.clone());
-        let mut attempts = 0;
-        // There is no leader at first.
-        while let Err(error) = pairs.set("leader".to_string(), String::new()).await {
-            attempts += 1;
-            assert!(attempts < 100, "{error}");
-            sleep(Duration::from_millis(100)).await;
-        }
-        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let (cluster, pairs) = testing::start(directory.path()).await;
         let setup = Self {
             _directory: directory,
-            cluster: RaftClusterModule { node, listener },
+            cluster,
             pairs,
             authority: Arc::default(),
         };
@@ -371,4 +354,73 @@ fn unusable_certificates_are_refused() {
     assert!(parse(&first.chain, &second.private_key).is_err());
     assert!(parse("", &first.private_key).is_err());
     assert!(parse(&first.chain, "").is_err());
+}
+
+#[tokio::test]
+async fn replaces_a_damaged_certificate_and_account() {
+    let setup = Setup::start().await;
+    for damaged in [
+        "{}".to_string(),
+        json!({
+            "domain": "a.example.org",
+            "server": authority::lets_encrypt(false),
+            "chain": "private",
+            "private_key": "private",
+        })
+        .to_string(),
+    ] {
+        for name in ["certificate", "account"] {
+            let key = format!("modules/acme/default/state/{name}");
+            setup.pairs.set(key, damaged.clone()).await.unwrap();
+        }
+        let orders = setup.orders();
+        let module = setup.module();
+        module.step(START).await.unwrap();
+        assert_eq!(setup.orders(), orders + 1);
+        assert!(certificate_of(&module).is_some());
+        let order = "modules/acme/default/state/order".to_string();
+        setup.pairs.delete(order).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn makes_a_new_account_if_the_server_does_not_know_it_anymore() {
+    let setup = Setup::start().await;
+    setup.module().step(START).await.unwrap();
+    let accounts = || setup.authority.accounts.load(Ordering::Relaxed);
+    assert_eq!((accounts(), setup.orders()), (1, 1));
+
+    setup.authority.forgotten.store(1, Ordering::Relaxed);
+    let module = setup.module();
+    module.step(RENEWAL).await.unwrap();
+    assert_eq!((accounts(), setup.orders()), (2, 2));
+
+    // Only once for each attempt, because the number of accounts is limited.
+    setup.authority.forgotten.store(99, Ordering::Relaxed);
+    setup.set("b.example.org", true).await;
+    let module = setup.module();
+    assert!(module.step(RENEWAL + DAY).await.is_err() || certificate_of(&module).is_none());
+    assert_eq!((accounts(), setup.orders()), (3, 2));
+}
+
+#[tokio::test]
+async fn a_certificate_that_could_not_be_stored_is_not_ordered_again() {
+    let setup = Setup::start().await;
+    let module = setup.module();
+    module.state.fails.store(true, Ordering::Relaxed);
+    for _ in 0..3 {
+        assert!(module.step(START).await.is_err());
+        assert!(certificate_of(&module).is_none());
+    }
+    module.state.fails.store(false, Ordering::Relaxed);
+    module.step(START).await.unwrap();
+    assert!(certificate_of(&module).is_some());
+    assert_eq!(setup.orders(), 1);
+
+    // Of no use for another domain.
+    let old = module.state.certificate().await.unwrap().unwrap();
+    *module.unsaved.lock().unwrap() = Some(old);
+    setup.set("b.example.org", true).await;
+    module.step(START).await.unwrap();
+    assert_eq!(setup.orders(), 2);
 }

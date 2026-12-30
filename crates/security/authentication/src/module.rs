@@ -1,6 +1,7 @@
 //! What a module has to provide to authenticate the sender of requests.
 
 use std::collections::BTreeMap;
+use std::net::IpAddr;
 
 use async_trait::async_trait;
 use blcks_module::{Module, ModuleGroup};
@@ -25,14 +26,19 @@ pub trait AuthenticationModule: Module {
     async fn begin_login(&self) -> Result<LoginStep, LoginError>;
 
     /// Checks the answer to the last step. Returns a token, or the next step if something is still
-    /// needed.
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError>;
+    /// needed. `client` is only good to limit how much one of them can do: several people can have the same
+    /// one.
+    async fn complete_login(
+        &self,
+        client: IpAddr,
+        answer: LoginAnswer,
+    ) -> Result<LoginProgress, LoginError>;
 
     /// Tells who a token belongs to. Called for each request, also with tokens of other modules. So it
     /// has to be fast, and must not reveal through its duration how much of a token is correct.
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError>;
 
-    /// Starts a session of an app, for whom the token belongs to (SESSION-1). Rejected if the token is one of
+    /// Starts a session of an app, for whom the token belongs to (SECURITY-1). Rejected if the token is one of
     /// another module, or can not be used for this. By default, none can.
     async fn start_app_session(&self, _token: &[u8]) -> Result<Token, LoginError> {
         Err(LoginError::Rejected)

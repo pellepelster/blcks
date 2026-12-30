@@ -2,10 +2,18 @@
 
 use std::io;
 use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::time::sleep;
 
 use super::state::{self, Command};
 use crate::key_value::Payload;
 use crate::{Node, WriteError};
+
+/// How often a change is tried if others change the same value. Together, this is longer than a node
+/// usually lags behind the leader.
+const MAX_ATTEMPTS: usize = 10;
+const RETRY_DELAY: Duration = Duration::from_millis(100);
 
 /// The only way to write state that is the same on all nodes (DATA-4).
 #[derive(Clone)]
@@ -49,6 +57,32 @@ impl KeyValueStore {
             value,
         };
         self.write(&command).await
+    }
+
+    /// Replaces the value with what `change` makes of it, and never overwrites the changes of others: then
+    /// `change` is called again with the new value. Returns whether something was stored, which is not the
+    /// case if `change` returns `None`.
+    pub async fn update(
+        &self,
+        key: String,
+        change: impl Fn(Option<&str>) -> Result<Option<String>, String>,
+    ) -> Result<bool, WriteError> {
+        let mut attempts = 1;
+        loop {
+            let stored = self.get(key.clone()).await;
+            let stored = stored.map_err(|error| WriteError::Failed(error.to_string()))?;
+            let value = change(stored.as_deref()).map_err(WriteError::Failed)?;
+            let Some(value) = value else {
+                return Ok(false);
+            };
+            match self.replace(key.clone(), stored, value).await {
+                Err(WriteError::Changed) if attempts < MAX_ATTEMPTS => {
+                    attempts += 1;
+                    sleep(RETRY_DELAY).await;
+                }
+                result => return result.map(|()| true),
+            }
+        }
     }
 
     /// Returns once a majority has stored it. The key does not have to exist.

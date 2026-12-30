@@ -184,13 +184,16 @@ async fn check_on(State(module): State<Arc<dyn Module>>, request: Request, next:
             (StatusCode::CONFLICT, reason).into_response()
         }
         Ok(_) => next.run(request).await,
-        Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+        Err(error) => crate::endpoints::unexpected(error).into_response(),
     }
 }
 
 pub(crate) fn token_of(headers: &HeaderMap) -> Option<&[u8]> {
-    let value = headers.get(header::AUTHORIZATION)?;
-    value.as_bytes().strip_prefix(b"Bearer ")
+    const SCHEME: &[u8] = b"Bearer ";
+    let value = headers.get(header::AUTHORIZATION)?.as_bytes();
+    let (scheme, token) = value.split_at_checked(SCHEME.len())?;
+    // Upper and lower case are the same (RFC 9110).
+    scheme.eq_ignore_ascii_case(SCHEME).then_some(token)
 }
 
 pub(crate) fn unauthorized() -> Response {

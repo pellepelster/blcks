@@ -8,7 +8,6 @@ use blcks_module::{Health, HealthStatus};
 use futures_util::future::join_all;
 use schemars::JsonSchema;
 use serde::Serialize;
-use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::model::{Member, PeerAddress, RaftId};
@@ -162,18 +161,15 @@ async fn ask(node: &Node, id: RaftId) -> Result<Answer, String> {
     }
     let peer = node.peers.get(id).ok_or("not connected")?;
     let start = Instant::now();
-    match timeout(HEALTH_TIMEOUT, peer.request(Request::Health)).await {
-        Ok(Ok(Response::Health(raft))) => Ok(Answer {
-            raft,
-            round_trip: Some(start.elapsed()),
-        }),
-        Ok(Ok(_)) => Err("unexpected response".to_string()),
-        Ok(Err(error)) => Err(error.to_string()),
-        Err(_) => Err(format!(
-            "no response within {} seconds",
-            HEALTH_TIMEOUT.as_secs()
-        )),
-    }
+    let accept = |response| match response {
+        Response::Health(raft) => Some(raft),
+        _ => None,
+    };
+    let raft = peer.ask(Request::Health, HEALTH_TIMEOUT, accept).await?;
+    Ok(Answer {
+        raft,
+        round_trip: Some(start.elapsed()),
+    })
 }
 
 fn assess(

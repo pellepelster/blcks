@@ -19,7 +19,7 @@ from web_app import Setup
 CODE = "/v1/session/app/code"
 
 
-def test_session_1_a_user_connects_an_app(setup: Setup, browser: Browser) -> None:
+def test_security_1_a_user_connects_an_app(setup: Setup, browser: Browser) -> None:
     setup.start(grocery=True)
     add_user(setup, ANNA)
     page = setup.open(browser)
@@ -50,7 +50,7 @@ def test_session_1_a_user_connects_an_app(setup: Setup, browser: Browser) -> Non
     assert login["code"] not in setup.logs() and session["token"] not in setup.logs()
 
 
-def test_session_1_a_code_works_once_on_all_nodes(setup: Setup, browser: Browser) -> None:
+def test_security_1_a_code_works_once_on_all_nodes(setup: Setup, browser: Browser) -> None:
     setup.start(grocery=True)
     other = setup.start_other_node()
     eventually(lambda: add_user(setup, ANNA))
@@ -99,7 +99,7 @@ def _log_in(url: str, login: dict[str, str]) -> int:
         return error.code
 
 
-def test_session_1_the_code_ends_with_the_session_of_the_user(setup: Setup, browser: Browser) -> None:
+def test_security_1_the_code_ends_with_the_session_of_the_user(setup: Setup, browser: Browser) -> None:
     setup.start(grocery=True)
     user = add_user(setup, ANNA)
     page = setup.open(browser)

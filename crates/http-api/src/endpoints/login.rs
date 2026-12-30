@@ -19,7 +19,7 @@ use zeroize::Zeroizing;
 use crate::ApiState;
 use crate::endpoints::session::now;
 use crate::gate::unauthorized;
-use crate::openapi::{empty, text};
+use crate::openapi::{empty, json_errors};
 
 const UNAVAILABLE: &str = "This login is not available right now.";
 
@@ -45,6 +45,12 @@ pub(super) async fn begin(api: Arc<ApiState>, id: String) -> Result<Json<LoginSt
 pub(super) fn describe_begin(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let operation = operation.summary("What is needed to log in");
     empty::<503>(operation, UNAVAILABLE)
+}
+
+/// Has a secret, so nobody must keep a copy.
+pub(super) fn not_stored(content: impl Serialize) -> Response {
+    let headers = [(header::CACHE_CONTROL, "no-store")];
+    (headers, Json(content)).into_response()
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -91,7 +97,7 @@ pub(super) async fn complete(
         }
         LoginProgress::Next(step) => LoginResult::Next(step),
     };
-    Ok(([(header::CACHE_CONTROL, "no-store")], Json(content)).into_response())
+    Ok(not_stored(content))
 }
 
 pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -100,11 +106,8 @@ pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformO
         .response_with::<200, Json<LoginResult<'_>>, _>(|response| {
             response.description("The token, or the next step if something is still needed.")
         });
-    operation = text::<400>(operation, "The content is no JSON.");
+    operation = json_errors(operation, "The JSON does not contain texts by their names.");
     operation = empty::<401>(operation, "The answer is wrong or incomplete.");
-    operation = text::<413>(operation, "The content is too large.");
-    operation = text::<415>(operation, "The type of the content is not JSON.");
-    operation = text::<422>(operation, "The JSON does not contain texts by their names.");
     operation = empty::<429>(
         operation,
         "Too many logins failed. The header `Retry-After` has the seconds to wait.",
@@ -120,7 +123,7 @@ pub(super) struct AppLogin {
     code: Zeroizing<String>,
 }
 
-/// Returns the token of a new session, which does not expire (SESSION-1).
+/// Returns the token of a new session, which does not expire (SECURITY-1).
 pub(super) async fn log_in_app(
     State(api): State<Arc<ApiState>>,
     Json(login): Json<AppLogin>,
@@ -135,8 +138,7 @@ pub(super) async fn log_in_app(
     // Fails if the session of who created the code has ended since.
     let token = api.authenticator.start_app_session(&token).await;
     let token = token.map_err(failed)?;
-    let headers = [(header::CACHE_CONTROL, "no-store")];
-    Ok((headers, Json(NewToken::of(&token))).into_response())
+    Ok(not_stored(NewToken::of(&token)))
 }
 
 pub(super) fn describe_log_in_app(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -145,14 +147,11 @@ pub(super) fn describe_log_in_app(operation: TransformOperation<'_>) -> Transfor
         .response_with::<200, Json<NewToken<'_>>, _>(|response| {
             response.description("Its token only has the rights of a user, and does not expire.")
         });
-    operation = text::<400>(operation, "The content is no JSON.");
+    operation = json_errors(operation, "The JSON does not contain a code.");
     operation = empty::<401>(
         operation,
         "The code is wrong, has expired or was already used.",
     );
-    operation = text::<413>(operation, "The content is too large.");
-    operation = text::<415>(operation, "The type of the content is not JSON.");
-    operation = text::<422>(operation, "The JSON does not contain a code.");
     empty::<503>(operation, UNAVAILABLE)
 }
 

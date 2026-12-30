@@ -1321,7 +1321,7 @@ async fn deletes_what_an_interrupted_upload_left() {
     let objects = &test.module.storage.photos.objects;
     let key = "unknown/content".parse().unwrap();
     objects.put_object(&key, &b"a"[..]).await.unwrap();
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let now = time_since_1970();
     test.now.store(now.as_millis() as i64, Ordering::Relaxed);
     let list = test.add_list(ANNA, "Food", false).await;
     let item = test.add(ANNA, list, "Milk").await;
@@ -1335,6 +1335,28 @@ async fn deletes_what_an_interrupted_upload_left() {
     test.pass(25 * 60 * 60 * 1000);
     test.module.clean_up().await.unwrap();
     assert_eq!(test.objects().await, 1);
+}
+
+/// They are listed in several parts, which are small in tests.
+#[tokio::test]
+async fn deletes_everything_that_many_interrupted_uploads_left() {
+    let test = Test::new();
+    start(&test.module).await;
+    let objects = &test.module.storage.photos.objects;
+    for index in 0..5 {
+        for object in ["unknown", "known"] {
+            let key = format!("{object}-{index}/content").parse().unwrap();
+            objects.put_object(&key, &b"a"[..]).await.unwrap();
+        }
+    }
+    let photos = &test.module.storage.photos;
+    let known = |object: &str| object.starts_with("known");
+    photos.delete_unknown(known, 0).await.unwrap();
+    assert_eq!(test.objects().await, 10);
+    photos.delete_unknown(known, i64::MAX).await.unwrap();
+    let left = objects.list_objects("", None, 100).await.unwrap().objects;
+    assert_eq!(left.len(), 5);
+    assert!(left.iter().all(|stored| known(stored.key.as_str())));
 }
 
 #[tokio::test]
@@ -1569,6 +1591,14 @@ async fn list_4_a_shared_list_of_a_deleted_user_gets_another_owner() {
     // Added again since the last time it was checked.
     let other = test.add_list(ADMIN, "Other", true).await;
     assert!(is_exists(set_owner(other, BEN).await, &OWNER_EXISTS));
+
+    // The list was already marked.
+    let marked = test.add_list(BEN, "Marked", true).await;
+    *test.users.0.lock().unwrap() = Some(vec![ANNA]);
+    module.clean_up().await.unwrap();
+    assert!(module.list(ANNA, marked).await.unwrap().owner_deleted);
+    *test.users.0.lock().unwrap() = Some(vec![ANNA, BEN]);
+    assert!(is_exists(set_owner(marked, ANNA).await, &OWNER_EXISTS));
 }
 
 #[test]

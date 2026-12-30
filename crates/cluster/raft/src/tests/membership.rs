@@ -230,3 +230,48 @@ async fn slow_nodes_only_vote_once_they_have_all_data() {
     let current = get(&second.node, "c").await.unwrap();
     assert!(current == Some(value), "it can vote without all data");
 }
+
+#[tokio::test]
+async fn keeps_trying_to_join_after_an_error() {
+    let dirs = [(); 3].map(|()| TempDir::new().unwrap());
+    let first = start(dirs[0].path(), DEFAULTS).await;
+    let address = first.address.clone();
+    let options = Options {
+        node_id: Some("second"),
+        reachable: false,
+        peers: &[&address],
+        ..DEFAULTS
+    };
+    let mut second = start(dirs[1].path(), options).await;
+    joined(&mut second).await;
+    // Also has the address of the other one now.
+    write(&second, "a", "own").await;
+    wait_for(&second, "a", "own").await;
+    let port = first.address.to_string();
+    let port = port.rsplit(':').next().unwrap().parse().unwrap();
+    drop((first, second));
+
+    // Its own cluster is gone, and this one does not accept it.
+    let other = start(dirs[2].path(), DEFAULTS).await;
+    write(&other, "a", "other").await;
+    let address = other.address.clone();
+    let options = Options {
+        node_id: Some("second"),
+        reachable: false,
+        peers: &[&address],
+        ..DEFAULTS
+    };
+    let mut second = start(dirs[1].path(), options).await;
+    sleep(Duration::from_secs(2)).await;
+    assert!(!second.joined.is_finished());
+    assert_eq!(other.node.metrics().membership_config.nodes().count(), 1);
+    assert_eq!(
+        get(&second.node, "a").await.unwrap().as_deref(),
+        Some("own")
+    );
+    drop(other);
+
+    let options = Options { port, ..DEFAULTS };
+    let _first = start(dirs[0].path(), options).await;
+    joined(&mut second).await;
+}

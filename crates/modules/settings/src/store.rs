@@ -3,26 +3,33 @@
 use std::collections::BTreeMap;
 use std::io;
 
-use blcks_module_cluster::keys::{MAX_ATTEMPTS, RETRY_DELAY};
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, SettingName};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use tokio::time::sleep;
 
 /// Reads the values as this node knows them, which can lag behind the leader. A change returns once a
 /// majority has stored it.
 #[derive(Clone)]
-pub(crate) struct SettingsStore(KeyValueStore);
+pub(crate) struct SettingsStore {
+    pairs: KeyValueStore,
+    /// Objects can not be changed, as if there was no majority.
+    #[cfg(test)]
+    pub(crate) fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
 
 impl SettingsStore {
-    pub(crate) fn new(store: KeyValueStore) -> Self {
-        Self(store)
+    pub(crate) fn new(pairs: KeyValueStore) -> Self {
+        Self {
+            pairs,
+            #[cfg(test)]
+            fails: std::sync::Arc::default(),
+        }
     }
 
     /// The value of a setting that is stored on its own, `None` for the default.
     pub(crate) async fn get(&self, key: &str, name: &SettingName) -> io::Result<Option<Value>> {
-        let stored = self.0.get(key_of_one(key, name)).await?;
+        let stored = self.pairs.get(key_of_one(key, name)).await?;
         stored.map(|stored| parse(&stored)).transpose()
     }
 
@@ -35,16 +42,17 @@ impl SettingsStore {
     ) -> Result<(), WriteError> {
         let key = key_of_one(key, name);
         match value {
-            Some(value) => self.0.set(key, value.to_string()).await,
-            None => self.0.delete(key).await,
+            Some(value) => self.pairs.set(key, value.to_string()).await,
+            None => self.pairs.delete(key).await,
         }
     }
 
     /// The values of settings that are stored together as one object, without the ones that have their
     /// default.
     pub(crate) async fn get_object(&self, key: &str) -> io::Result<BTreeMap<SettingName, Value>> {
-        let (_, object) = self.object(key).await?;
-        let values = object.into_iter();
+        let stored = self.pairs.get(key.to_string()).await?;
+        let object: Option<Map<String, Value>> = stored.as_deref().map(parse).transpose()?;
+        let values = object.unwrap_or_default().into_iter();
         // Another version can have other names.
         Ok(values
             .filter_map(|(name, value)| Some((SettingName::parse(&name)?, value)))
@@ -61,10 +69,14 @@ impl SettingsStore {
         if changes.is_empty() {
             return Ok(());
         }
-        let mut attempts = 1;
-        loop {
-            let (stored, mut object) =
-                (self.object(key).await).map_err(|error| WriteError::Failed(error.to_string()))?;
+        #[cfg(test)]
+        if self.fails.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(WriteError::NoLeader);
+        }
+        let change = |stored: Option<&str>| {
+            // What is damaged can not be read anymore, so it is replaced.
+            let object = stored.map(parse::<Map<String, Value>>);
+            let mut object = object.and_then(Result::ok).unwrap_or_default();
             for (name, value) in changes {
                 match value {
                     Some(value) => object.insert(name.to_string(), value.clone()),
@@ -72,31 +84,18 @@ impl SettingsStore {
                 };
             }
             // Also if nothing is different, because this node possibly does not know the last change.
-            let object = Value::Object(object).to_string();
-            match self.0.replace(key.to_string(), stored, object).await {
-                Err(WriteError::Changed) if attempts < MAX_ATTEMPTS => {
-                    attempts += 1;
-                    sleep(RETRY_DELAY).await;
-                }
-                result => return result,
-            }
-        }
+            Ok(Some(Value::Object(object).to_string()))
+        };
+        self.pairs.update(key.to_string(), change).await.map(drop)
     }
 
     /// Deletes all settings that are stored together, if there are some.
     pub(crate) async fn delete_object(&self, key: &str) -> Result<(), WriteError> {
-        let stored = self.0.get(key.to_string()).await;
+        let stored = self.pairs.get(key.to_string()).await;
         if stored.is_ok_and(|stored| stored.is_none()) {
             return Ok(());
         }
-        self.0.delete(key.to_string()).await
-    }
-
-    /// The settings that are stored together, as text and parsed.
-    async fn object(&self, key: &str) -> io::Result<(Option<String>, Map<String, Value>)> {
-        let stored = self.0.get(key.to_string()).await?;
-        let object = stored.as_deref().map(parse).transpose()?;
-        Ok((stored, object.unwrap_or_default()))
+        self.pairs.delete(key.to_string()).await
     }
 }
 
@@ -104,9 +103,24 @@ fn key_of_one(key: &str, name: &SettingName) -> String {
     format!("{key}/{name}")
 }
 
+/// What was stored can not be read.
+#[derive(Debug, thiserror::Error)]
+#[error("the stored settings are damaged")]
+struct Damaged;
+
 fn parse<T: DeserializeOwned>(stored: &str) -> io::Result<T> {
     // The error would contain a part of the values.
-    serde_json::from_str(stored).map_err(|_| io::Error::other("the stored settings are damaged"))
+    serde_json::from_str(stored).map_err(|_| io::Error::other(Damaged))
+}
+
+/// The default in place of damaged settings, so that they can be shown and saved again.
+pub(crate) fn unless_damaged<T: Default>(result: io::Result<T>) -> io::Result<T> {
+    match result {
+        Err(error) if error.get_ref().is_some_and(|error| error.is::<Damaged>()) => {
+            Ok(T::default())
+        }
+        result => result,
+    }
 }
 
 #[cfg(test)]
