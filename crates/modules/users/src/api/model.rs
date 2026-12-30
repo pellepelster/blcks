@@ -1,4 +1,4 @@
-//! The API types of the users (API-13).
+//! The API types of the users (CODE-2).
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

@@ -1,4 +1,4 @@
-//! The API types that the endpoints of different modules have (API-13, CODE-2).
+//! The API types that the endpoints of different modules have (CODE-2).
 
 use blcks_base::{Page, Pagination};
 use schemars::JsonSchema;

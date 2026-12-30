@@ -1,4 +1,4 @@
-//! The API types of the logins (API-13).
+//! The API types of the logins (CODE-2).
 
 use std::collections::BTreeMap;
 

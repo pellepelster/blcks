@@ -35,6 +35,7 @@ What the endpoints of the HTTP API have in common. The rules of this document ha
   - `API-8.5` 429: there were too many requests. 507: there is no room for more data.
   - `API-8.6` 502: an external service failed. 503: the node cannot do this now, and nothing was changed.
   - `API-8.7` 504: the change is not confirmed, and can still occur.
+  - `API-8.8` 404 and 422: a thing does not exist (`API-9`). 500: the error is unexpected (`API-7`).
 - `API-9` **A 404 is only for the path.** A 404 says that the thing in the path does not exist, or that the login
   cannot see it. If a different thing that the request names does not exist, e.g. the category of a new item, the
   answer is a 422 with the `field` that names it.
@@ -45,9 +46,6 @@ What the endpoints of the HTTP API have in common. The rules of this document ha
   from and to its internal types. It never uses the API types of another module. The part of blcks that serves the API
   defines only the endpoints that belong to no module or that are the same for different modules, e.g. the settings.
   The details of the health of a module (`MODULE-4`) are not an API type.
-- `API-12` **The name of an API type says its direction.** A type that the API receives is a `<name>Request`, and a type
-  that it sends is a `<name>Response`, also when it is a part of another type. The one exception is an entry of
-  `errors` (`API-2`), which is an `ApiErrorMessage`.
-- `API-13` **Each API type is in a `model` module.** Each component of the API has its own module `model`, e.g.
-  `grocery::api::model`. It has all API types of the component and their conversions, and nothing else. No API type is
-  in a different place. (RULE-11[OK])
+- `API-12` **An API type's name says its direction.** A type that the API receives is a `<name>Request`, and a type that
+  it sends is a `<name>Response`, also when it is a part of another type. The one exception is an entry of `errors`
+  (`API-2`), which is an `ApiErrorMessage`.

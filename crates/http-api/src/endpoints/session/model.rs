@@ -1,4 +1,4 @@
-//! The API types of the own session (API-13).
+//! The API types of the own session (CODE-2).
 
 use blcks_authentication::{Principal, Role};
 use schemars::JsonSchema;

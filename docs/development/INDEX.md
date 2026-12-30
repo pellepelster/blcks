@@ -13,7 +13,7 @@
 - [Data](architecture/DATA.md): how a node stores its data.
 - [Node](architecture/NODE.md): how a node is set up.
 - [Modules](architecture/MODULES.md): what the modules of a node have in common.
-- [Settings](architecture/SETTINGS.md): how the settings of the modules are stored.
+- [Settings](architecture/SETTINGS.md): how the configuration and the settings of the modules are stored.
 - [Security](architecture/SECURITY.md): how a login lasts.
 - [List apps](architecture/LIST-APPS.md): what the apps with lists for the users have in common.
 - [Grocery](architecture/GROCERY.md): how the grocery lists behave.

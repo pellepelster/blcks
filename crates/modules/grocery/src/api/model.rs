@@ -1,4 +1,4 @@
-//! The API types of the grocery lists (API-13).
+//! The API types of the grocery lists (CODE-2).
 
 use blcks_endpoint::TimeResponse;
 use schemars::JsonSchema;

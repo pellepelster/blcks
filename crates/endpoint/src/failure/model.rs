@@ -1,4 +1,4 @@
-//! The API types of the errors (API-13).
+//! The API types of the errors (CODE-2).
 
 use blcks_problem::{Language, Problem, Severity};
 use schemars::JsonSchema;

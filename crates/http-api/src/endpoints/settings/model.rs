@@ -1,4 +1,4 @@
-//! The API types of the settings (API-13).
+//! The API types of the settings (CODE-2).
 
 use blcks_problem::{Language, Problem};
 use blcks_settings::{Choice, Setting, SettingType, Settings};

@@ -31,7 +31,7 @@ What the modules of a node have in common. The rules of this document have the p
 - `MODULE-8` **A module can have an off switch.** An administrator turns the module on or off with it, on all nodes. A
   module without it is always on. A module that is off keeps its data, does no work, and answers only requests for its
   health and its configuration. The key-value store (`DATA-4`) has the off switch at `modules/<type>/<id>/enabled`, not
-  in the object with the configuration (`SETTINGS-1`). An off switch that is not stored has its default.
+  in the object with the configuration (`SETTINGS-1`). An off switch that is not stored has its default. (RULE-5[OK])
 - `MODULE-9` **Only administrators manage modules.** Only an administrator reads or changes the configuration of a module
   (`MODULE-6`), and sees its health (`MODULE-4`), its navigation entry and its page (`MODULE-7`). A new endpoint of a
   module is only for administrators, unless its permission is given to another role.

@@ -1,4 +1,4 @@
-//! The API types of the cluster (API-13).
+//! The API types of the cluster (CODE-2).
 
 use blcks_raft::{ClusterStatus, MemberStatus};
 use schemars::JsonSchema;

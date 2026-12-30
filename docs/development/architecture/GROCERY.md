@@ -2,7 +2,7 @@
 
 How the grocery lists behave. The rules of this document have the prefix `GROCERY`.
 
-- `GROCERY-1` **Grocery is a list app.** The rules of the list apps (`LIST-1` to `LIST-3`) are also the rules of the
+- `GROCERY-1` **Grocery is a list app.** The rules of the list apps (`LIST-1` to `LIST-4`) are also the rules of the
   grocery lists.
 - `GROCERY-2` **A bought item stays in the history.** A bought item is not on the list to buy any more, but in the
   history of the list. On request, a list also has the latest bought item of each name that is not on the list to buy.

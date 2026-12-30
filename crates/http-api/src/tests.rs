@@ -586,7 +586,7 @@ fn api_12_the_names_of_the_types_say_their_direction() {
 }
 
 #[test]
-fn api_13_all_types_of_the_api_are_in_a_model_module() {
+fn code_2_all_types_of_the_api_are_in_a_model_module() {
     fn check(directory: &Path) -> usize {
         let mut found = 0;
         for entry in fs::read_dir(directory).unwrap() {

@@ -1,4 +1,4 @@
-//! The API types of the health (API-13).
+//! The API types of the health (CODE-2).
 
 use std::collections::BTreeMap;
 
