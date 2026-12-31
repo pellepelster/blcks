@@ -10,6 +10,7 @@
 
 - [Naming](architecture/NAMING.md): how names and ids are formed.
 - [API](architecture/API.md): what the endpoints of the HTTP API have in common.
+- [CLI](architecture/CLI.md): how the commands of the CLI are formed.
 - [Data](architecture/DATA.md): how a node stores its data.
 - [Node](architecture/NODE.md): how a node is set up.
 - [Modules](architecture/MODULES.md): what the modules of a node have in common.
