@@ -13,11 +13,43 @@ terraform {
 
 provider "hcloud" {}
 
+locals {
+  zone      = "pelle.io"
+  subdomain = "blcks"
+}
+
 module "blcks" {
   source = "../modules/blcks"
 
   name             = "blcks-prod"
   output_directory = "${path.module}/output"
+}
+
+# The zone has to exist. It has a wildcard for another server, which these records replace for this name.
+resource "hcloud_zone_rrset" "ipv4" {
+  zone = local.zone
+  name = local.subdomain
+  type = "A"
+  ttl  = 60
+
+  records = [
+    { value = module.blcks.ipv4_address },
+  ]
+}
+
+resource "hcloud_zone_rrset" "ipv6" {
+  zone = local.zone
+  name = local.subdomain
+  type = "AAAA"
+  ttl  = 60
+
+  records = [
+    { value = module.blcks.ipv6_address },
+  ]
+}
+
+output "domain" {
+  value = "${local.subdomain}.${local.zone}"
 }
 
 output "ipv4_address" {
