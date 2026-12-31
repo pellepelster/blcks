@@ -353,7 +353,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-authentication"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-base",
@@ -369,14 +369,14 @@ dependencies = [
 
 [[package]]
 name = "blcks-base"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "tokio",
 ]
 
 [[package]]
 name = "blcks-cli"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blcks-tls",
  "clap",
@@ -391,7 +391,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-controller"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-authentication",
@@ -429,7 +429,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-core"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-module",
@@ -444,7 +444,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-database-sqlite"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blcks-base",
  "blcks-core",
@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-encryption"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "chacha20poly1305",
  "hkdf",
@@ -472,7 +472,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-endpoint"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "aide",
  "async-trait",
@@ -487,7 +487,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-file-data"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blcks-core",
  "blcks-encryption",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-http-api"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "aide",
  "async-trait",
@@ -542,7 +542,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-base",
@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-acme"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-base",
@@ -588,7 +588,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-authentication-admin-token"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-authentication",
@@ -601,7 +601,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-authentication-dummy-user"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-authentication",
@@ -614,7 +614,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-authentication-email"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-authentication",
@@ -636,7 +636,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-cluster"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "aide",
  "async-trait",
@@ -657,7 +657,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-grocery"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "aide",
  "async-trait",
@@ -693,7 +693,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-mail"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-base",
@@ -712,7 +712,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-node-data"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-core",
@@ -726,7 +726,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-openrouter"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -744,7 +744,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-session-authority"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "base64ct",
@@ -768,7 +768,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-settings"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "async-trait",
  "blcks-module",
@@ -785,7 +785,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-module-users"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "aide",
  "async-trait",
@@ -808,7 +808,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-object-data"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blcks-core",
  "blcks-database-sqlite",
@@ -827,11 +827,11 @@ dependencies = [
 
 [[package]]
 name = "blcks-problem"
-version = "0.0.3"
+version = "0.0.4"
 
 [[package]]
 name = "blcks-raft"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blcks-base",
  "blcks-core",
@@ -856,7 +856,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-settings"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "blcks-base",
  "blcks-problem",
@@ -865,7 +865,7 @@ dependencies = [
 
 [[package]]
 name = "blcks-tls"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "rustls",
  "webpki-roots",
