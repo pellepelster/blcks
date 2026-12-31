@@ -15,6 +15,15 @@ description = "Run the application"
 depends = ["ui:build", "apps:build"]
 run = "cargo run --"
 
+[tasks.cli]
+description = "Use the API of a node, e.g. `mise cli health`. `mise cli -- --help` shows all commands"
+# So that paths of files stay correct
+dir = "{{cwd}}"
+quiet = true
+# Asks questions
+raw = true
+run = 'cargo run --quiet --manifest-path "{{config_root}}/Cargo.toml" --package blcks-cli --'
+
 [tasks.clean]
 description = "Delete all builds, installed dependencies, caches and the data of local nodes, which have to be stopped"
 run = """

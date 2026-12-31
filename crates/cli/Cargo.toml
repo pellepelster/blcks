@@ -1,0 +1,21 @@
+[package]
+name = "blcks-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+blcks-tls.workspace = true
+clap = { workspace = true, features = ["env"] }
+reqwest.workspace = true
+# Reads secrets without showing them
+rpassword = "7.4.0"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+
+[dev-dependencies]
+schemars.workspace = true
+
+[lints]
+workspace = true

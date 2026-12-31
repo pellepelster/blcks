@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/base",
+    "crates/cli",
     "crates/cluster/*",
     "crates/controller",
     "crates/core",
@@ -53,10 +54,12 @@ blcks-raft = { path = "crates/cluster/raft" }
 blcks-settings = { path = "crates/settings" }
 blcks-tls = { path = "crates/tls" }
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
+clap = { version = "4.6.10", features = ["derive"] }
 fastrand = "2.5.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 hkdf = "0.13.0"
 lettre = { version = "0.11.26", default-features = false }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls-no-provider"] }
 rusqlite = { version = "0.44.0", features = ["bundled-sqlcipher-vendored-openssl"] }
 rustix = "1.1.7"
 # The version that aide uses

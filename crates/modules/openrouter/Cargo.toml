@@ -10,7 +10,7 @@ blcks-module.workspace = true
 blcks-problem.workspace = true
 blcks-settings.workspace = true
 blcks-tls.workspace = true
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls-no-provider"] }
+reqwest.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
