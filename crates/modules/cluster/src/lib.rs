@@ -45,7 +45,7 @@ impl RaftClusterModule {
     pub fn user_data_of(
         &self,
         module_type: ModuleType,
-        id: ModuleId,
+        id: Option<ModuleId>,
         list: &'static str,
     ) -> UserDataStore {
         let store = KeyValueStore::new(self.node.clone());
@@ -61,7 +61,7 @@ impl RaftClusterModule {
     pub fn entries_of(
         &self,
         module_type: ModuleType,
-        id: ModuleId,
+        id: Option<ModuleId>,
         list: &'static str,
     ) -> KeyValueList {
         let store = KeyValueStore::new(self.node.clone());

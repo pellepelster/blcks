@@ -72,7 +72,9 @@ impl Endpoints {
                 format!("the type of the module {key} is already used by the API")
             } else if group.is_some_and(|group| reserved.contains(&group)) {
                 format!("the group of the module {key} is already used by the API")
-            } else if endpoints.first_parts().contains(&module.id().to_string()) {
+            } else if (module.id())
+                .is_some_and(|id| endpoints.first_parts().contains(&id.to_string()))
+            {
                 format!("the ID of the module {key} is already used by one of its endpoints")
             } else {
                 all.add(endpoints.below(&module_path(&**module)));

@@ -65,7 +65,7 @@ const LOGIN: Option<ModuleGroup> = Some(blcks_authentication::LOGIN);
 #[derive(Clone, Copy)]
 struct TestModule {
     module_type: &'static str,
-    id: &'static str,
+    id: Option<&'static str>,
     group: Option<ModuleGroup>,
     token: &'static str,
     settings: bool,
@@ -75,7 +75,7 @@ struct TestModule {
 
 const TEST: TestModule = TestModule {
     module_type: "test",
-    id: "default",
+    id: None,
     group: LOGIN,
     token: TOKEN,
     settings: false,
@@ -188,8 +188,8 @@ impl Module for TestModule {
         ModuleType::new(self.module_type)
     }
 
-    fn id(&self) -> ModuleId {
-        ModuleId::new(self.id)
+    fn id(&self) -> Option<ModuleId> {
+        self.id.map(ModuleId::new)
     }
 
     fn group(&self) -> Option<ModuleGroup> {
@@ -197,7 +197,7 @@ impl Module for TestModule {
     }
 
     fn name(&self) -> &'static str {
-        self.id
+        self.id.unwrap_or(self.module_type)
     }
 
     async fn health(&self) -> Health {
@@ -692,8 +692,13 @@ async fn only_logins_need_no_token() {
     }
 }
 
+const FIRST: TestModule = TestModule {
+    id: Some("first"),
+    ..TEST
+};
+
 const SECOND: TestModule = TestModule {
-    id: "second",
+    id: Some("second"),
     token: "second-token",
     ..TEST
 };
@@ -707,7 +712,7 @@ async fn module_5_all_paths_name_their_module() {
         settings: true,
         ..SECOND
     };
-    let (api, _registry) = (api_with(&directory, false, &[TEST, SECOND, other]).await).unwrap();
+    let (api, _registry) = (api_with(&directory, false, &[FIRST, SECOND, other]).await).unwrap();
     let endpoints = &api.endpoints;
     let protected = endpoints.protected.iter();
     let protected = protected.map(|protected| &protected.endpoint.path);
@@ -722,9 +727,9 @@ async fn module_5_all_paths_name_their_module() {
         "/cluster/admin/health",
         "/cluster/admin/kv/{key}",
         "/cluster/admin/status",
-        "/login/test/admin/health",
-        "/login/test/begin",
-        "/login/test/complete",
+        "/login/test/first/admin/health",
+        "/login/test/first/begin",
+        "/login/test/first/complete",
         "/login/test/second/admin/health",
         "/login/test/second/begin",
         "/login/test/second/complete",
@@ -751,10 +756,10 @@ async fn module_5_all_paths_name_their_module() {
     let list = content(get("/v1/logins").await).await;
     assert_eq!(list[1]["path"], "login/test/second");
     // Each module answers at its own path.
-    for (path, module) in [("login/test", TEST), ("login/test/second", SECOND)] {
+    for (path, module) in [("login/test/first", FIRST), ("login/test/second", SECOND)] {
         let health = content(get(&format!("/v1/{path}/admin/health")).await).await;
-        assert_eq!(health["name"], module.id);
-        for token in [TEST.token, SECOND.token] {
+        assert_eq!(health["name"], module.name());
+        for token in [FIRST.token, SECOND.token] {
             let response = log_in_at(&router, &format!("/v1/{path}/complete"), token).await;
             let accepted = response.status() == StatusCode::OK;
             assert_eq!(accepted, token == module.token, "{path} {token}");
@@ -788,7 +793,10 @@ async fn module_5_module_8_rejects_modules_that_the_api_can_not_offer() {
         group: Some(ModuleGroup::new(group)),
         ..plain
     };
-    let with_id = |id| TestModule { id, ..TEST };
+    let with_id = |id| TestModule {
+        id: Some(id),
+        ..TEST
+    };
     for (modules, message) in [
         (vec![of_type("admin")], "the type of the module admin"),
         (vec![of_type("settings")], "the type of the module settings"),
@@ -812,7 +820,7 @@ async fn a_login_returns_a_token() {
     let directory = TempDir::new().unwrap();
     let router = router(api(&directory, false).await);
     let response = send(&router, &Method::GET, "/v1/logins", None).await;
-    let expected = json!([{ "id": "test", "path": "login/test", "name": "default" }]);
+    let expected = json!([{ "id": "test", "path": "login/test", "name": "test" }]);
     assert_eq!(content(response).await, expected);
     let response = send(&router, &Method::POST, "/v1/login/test/begin", None).await;
     let expected = json!({ "type": "form", "message": null, "fields": [], "state": null });
@@ -1125,7 +1133,7 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
     let expected = json!([{
         "id": "other",
         "path": "other",
-        "name": "default",
+        "name": "other",
         "description": "A test.",
         "enabled": {
             "name": "enabled",
@@ -1295,7 +1303,7 @@ async fn settings_2_each_user_has_own_settings() {
     let expected = json!([{
         "id": "other",
         "path": "other",
-        "name": "default",
+        "name": "other",
         "description": "For you.",
         "settings": [{
             "name": "ai",
@@ -1439,7 +1447,7 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
         );
         assert_eq!(both, (StatusCode::OK, StatusCode::OK));
         let module_type = ModuleType::new("other");
-        let store = settings.of(module_type, ModuleId::DEFAULT, Some(&ON));
+        let store = settings.of(module_type, None, Some(&ON));
         let stored = store.get().await.unwrap();
         assert_eq!((ON.is_on(&stored), stored.text(&KEY)), (on, key));
     }
@@ -1450,7 +1458,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     let directory = TempDir::new().unwrap();
     let module = TestModule {
         module_type: "other",
-        id: "second",
+        id: Some("second"),
         group: None,
         settings: true,
         endpoints: true,
@@ -1462,7 +1470,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         registry,
         logins,
     } = start(&directory, &[TEST, module]).await;
-    let (module_type, id) = (ModuleType::new("other"), ModuleId::new("second"));
+    let (module_type, id) = (ModuleType::new("other"), Some(ModuleId::new("second")));
     let store = settings.of(module_type, id, Some(&ON));
     let api = Api::new(&cluster, &settings, &registry, logins, false).unwrap();
     let openapi: Value = serde_json::from_str(&api.openapi()).unwrap();

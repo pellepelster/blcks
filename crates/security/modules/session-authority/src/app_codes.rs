@@ -4,7 +4,7 @@
 use base64ct::{Base64UrlUnpadded, Encoding};
 use blcks_encryption::envelope::{cipher, open_sealed, seal};
 use blcks_encryption::{KEY, Key};
-use blcks_module::{BoxError, ModuleId};
+use blcks_module::BoxError;
 use blcks_module_cluster::{RaftClusterModule, TemporaryData, UserDataStore};
 use zeroize::Zeroizing;
 
@@ -17,7 +17,7 @@ pub struct AppCodes(UserDataStore);
 
 impl AppCodes {
     pub fn new(cluster: &RaftClusterModule) -> Self {
-        Self(cluster.user_data_of(TYPE, ModuleId::DEFAULT, APP_CODES))
+        Self(cluster.user_data_of(TYPE, None, APP_CODES))
     }
 
     /// Returns once a majority has stored it.
@@ -139,7 +139,7 @@ mod tests {
         let (codes, _, pairs) = start(&directory).await;
         let token = b"a-token-that-must-not-be-readable";
         let code = codes.create("a", token, NOW).await.unwrap();
-        let key = "modules/session-authority/default/app-codes/a";
+        let key = "modules/session-authority/app-codes/a";
         let stored = pairs.get(key.to_string()).await.unwrap().unwrap();
         assert!(!stored.contains("readable"));
         assert!(!stored.contains(&Base64UrlUnpadded::encode_string(token)));

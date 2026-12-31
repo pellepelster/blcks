@@ -14,7 +14,7 @@ async fn start(directory: &TempDir) -> (UsersModule, KeyValueStore) {
 }
 
 fn key(id: &str) -> String {
-    format!("modules/users/default/accounts/{id}")
+    format!("modules/users/accounts/{id}")
 }
 
 fn emails(users: Vec<User>) -> Vec<String> {
@@ -201,7 +201,7 @@ async fn settings_2_the_settings_of_a_user_are_deleted_with_them() {
     let (users, pairs) = start(&directory).await;
     let ada = users.add(ADA, "").await.unwrap();
     let zoe = users.add("zoe@example.org", "").await.unwrap();
-    let settings = |user: &User| format!("modules/other/default/settings/{}", user.id);
+    let settings = |user: &User| format!("modules/other/settings/{}", user.id);
     let store = async |user| {
         let stored = pairs.set(settings(user), "{}".to_string()).await;
         stored.unwrap();
@@ -227,7 +227,7 @@ async fn all_data_about_a_user_is_deleted_with_them() {
     let directory = TempDir::new().unwrap();
     let (users, pairs) = start(&directory).await;
     let ada = users.add(ADA, "").await.unwrap();
-    let keys = ["other/default/codes/", "third/second/list/"];
+    let keys = ["other/codes/", "third/second/list/"];
     let keys = keys.map(|key| format!("modules/{key}{}", ada.id));
     let named = format!("{}/name", keys[1]);
     for key in keys.iter().chain([&named]) {
@@ -270,7 +270,7 @@ async fn a_new_user_gets_nothing_of_a_deleted_one() {
     let id = users.add(ADA, "").await.unwrap().id;
     users.delete(&id).await.unwrap();
     // Left over, because another node did not know it yet.
-    let old = format!("modules/first/default/users/{id}");
+    let old = format!("modules/first/users/{id}");
     pairs.set(old.clone(), "{}".to_string()).await.unwrap();
     let user = users.add(ADA, "").await.unwrap();
     assert_eq!(pairs.get(old).await.unwrap(), None);

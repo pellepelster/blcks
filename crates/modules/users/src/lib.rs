@@ -20,7 +20,7 @@ use axum::extract::Path;
 use axum::http::Method;
 use blcks_authentication::{KnownUser, UserDirectory, account_id, parse_address};
 use blcks_endpoint::{Endpoint, Permission};
-use blcks_module::{BoxError, Health, Module, ModuleId, ModuleType};
+use blcks_module::{BoxError, Health, Module, ModuleType};
 use blcks_module_cluster::{RaftClusterModule, UserDataCleaner};
 use blcks_problem::Problem;
 use blcks_raft::{KeyValueList, WriteError};
@@ -70,7 +70,7 @@ pub struct UsersModule {
 impl UsersModule {
     pub fn new(cluster: &RaftClusterModule) -> Self {
         Self {
-            accounts: cluster.entries_of(TYPE, ModuleId::DEFAULT, ACCOUNTS),
+            accounts: cluster.entries_of(TYPE, None, ACCOUNTS),
             data: cluster.user_data_cleaner(),
         }
     }

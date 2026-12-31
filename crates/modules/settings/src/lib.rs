@@ -46,7 +46,7 @@ impl SettingsModule {
     pub fn of(
         &self,
         module_type: ModuleType,
-        id: ModuleId,
+        id: Option<ModuleId>,
         enabled: Option<&'static EnabledSetting>,
     ) -> Arc<ConfigurationStore> {
         let mut stores = self.admin.lock().unwrap();
@@ -58,7 +58,11 @@ impl SettingsModule {
     }
 
     /// The settings that the users of one module of this node have for themselves, always the same store.
-    pub fn of_users(&self, module_type: ModuleType, id: ModuleId) -> Arc<UserSettingsStore> {
+    pub fn of_users(
+        &self,
+        module_type: ModuleType,
+        id: Option<ModuleId>,
+    ) -> Arc<UserSettingsStore> {
         let mut stores = self.users.lock().unwrap();
         let store = stores.entry(key_of(module_type, id)).or_insert_with(|| {
             Arc::new(UserSettingsStore::new(self.store.clone(), module_type, id))

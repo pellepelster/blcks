@@ -8,7 +8,7 @@ use std::time::UNIX_EPOCH;
 use blcks_core::storage::run_blocking;
 use blcks_encryption::envelope::StorageKey;
 use blcks_file_data::DataDirectory;
-use blcks_module::{BoxError, ControllerDataDirectory, ModuleId};
+use blcks_module::{BoxError, ControllerDataDirectory};
 use blcks_object_data::{FilesystemObjectStorage, ObjectKey, ObjectStorage};
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -54,7 +54,7 @@ impl Photos {
         directory: &ControllerDataDirectory,
         keys: &[StorageKey],
     ) -> Result<Self, BoxError> {
-        let path = directory.objects(GroceryModule::TYPE, ModuleId::DEFAULT, PHOTO_DIRECTORY);
+        let path = directory.objects(GroceryModule::TYPE, None, PHOTO_DIRECTORY);
         let processors = available_parallelism().map_or(1, usize::from);
         Ok(Self {
             objects: FilesystemObjectStorage::open_with(&path, keys)?,

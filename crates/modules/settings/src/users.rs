@@ -21,7 +21,7 @@ pub struct UserSettingsStore {
 }
 
 impl UserSettingsStore {
-    pub(crate) fn new(store: KeyValueStore, module_type: ModuleType, id: ModuleId) -> Self {
+    pub(crate) fn new(store: KeyValueStore, module_type: ModuleType, id: Option<ModuleId>) -> Self {
         Self {
             store: SettingsStore::new(store),
             prefix: list_prefix(module_type, id, USER_SETTINGS),
@@ -80,17 +80,17 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
         let store = |module_type, id| UserSettingsStore::new(pairs.clone(), module_type, id);
-        let first = store(FIRST, ModuleId::DEFAULT);
+        let first = store(FIRST, None);
         let on = changes(json!({ "a": true }));
         first.set("u1", &on).await.unwrap();
-        let key = "modules/first/default/settings/u1".to_string();
+        let key = "modules/first/settings/u1".to_string();
         assert_eq!(pairs.get(key).await.unwrap().unwrap(), r#"{"a":true}"#);
         assert!(first.user_settings("u1").await.unwrap().switch(&A));
         assert!(!first.user_settings("u1").await.unwrap().switch(&B));
         assert!(!first.user_settings("u2").await.unwrap().switch(&A));
         for other in [
-            store(ModuleType::new("second"), ModuleId::DEFAULT),
-            store(FIRST, ModuleId::new("other")),
+            store(ModuleType::new("second"), None),
+            store(FIRST, Some(ModuleId::new("other"))),
         ] {
             assert!(!other.get("u1").await.unwrap().switch(&A));
         }

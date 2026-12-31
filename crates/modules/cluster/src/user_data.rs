@@ -12,7 +12,8 @@ use blcks_raft::{KeyValueList, KeyValueStore, WriteError};
 use crate::constants::KEEP_DURATION;
 use crate::model::Temporary;
 
-/// What an entry belongs to. Made from the id of a user, or from it and a name if a user can have several.
+/// What an entry belongs to. Made from the id of a user, or from it and a name if a user can have several. The
+/// name must not be the id of a user, because the entry would be deleted with that user too.
 #[derive(Clone, Copy, Debug)]
 pub struct UserDataKey<'a> {
     user: &'a str,
@@ -51,7 +52,7 @@ impl UserDataStore {
     pub(crate) fn new(
         store: KeyValueStore,
         module_type: ModuleType,
-        id: ModuleId,
+        id: Option<ModuleId>,
         list: &'static str,
     ) -> Self {
         Self(store.below(list_prefix(module_type, id, list)))
@@ -197,6 +198,13 @@ impl Temporary {
     }
 }
 
+/// The key is `modules/<type>/<list>/<user>`, or `modules/<type>/<id>/<list>/<user>` if the module has an ID
+/// (MODULE-2), possibly with `/<name>`. The key does not tell which one it is, and only other nodes may have the
+/// module. So both places count, because a name is never the ID of a user.
+fn is_about(key: &str, user: &str) -> bool {
+    key.split('/').skip(3).take(2).any(|part| part == user)
+}
+
 fn failed(error: io::Error) -> WriteError {
     WriteError::Failed(error.to_string())
 }
@@ -222,8 +230,7 @@ impl UserDataCleaner {
 
     async fn delete_without(&self, user: &str, kept: Option<&str>) -> Result<(), WriteError> {
         for (key, _) in self.0.list(PREFIX.to_string()).await.map_err(failed)? {
-            // modules/<type>/<id>/<list>/<user>, possibly with /<name>
-            if key.split('/').nth(4) == Some(user) && kept != Some(&*key) {
+            if is_about(&key, user) && kept != Some(&*key) {
                 self.0.delete(key).await?;
             }
         }
@@ -245,7 +252,7 @@ mod tests {
     const MINUTE: Duration = Duration::from_secs(60);
 
     fn store(pairs: &KeyValueStore) -> UserDataStore {
-        UserDataStore::new(pairs.clone(), FIRST, ModuleId::DEFAULT, "list")
+        UserDataStore::new(pairs.clone(), FIRST, None, "list")
     }
 
     fn unused(value: &str) -> Option<TemporaryData> {
@@ -261,13 +268,13 @@ mod tests {
         data.set(("u1", "a"), "2".to_string()).await.unwrap();
         data.set("u2", "3".to_string()).await.unwrap();
         for (key, expected) in [("u1", "1"), ("u1/a", "2"), ("u2", "3")] {
-            let stored = pairs.get(format!("modules/first/default/list/{key}")).await;
+            let stored = pairs.get(format!("modules/first/list/{key}")).await;
             assert_eq!(stored.unwrap().unwrap(), expected);
         }
         assert_eq!(data.get("u1").await.unwrap().unwrap(), "1");
         assert_eq!(data.get(("u1", "a")).await.unwrap().unwrap(), "2");
         assert_eq!(data.get(("u2", "a")).await.unwrap(), None);
-        let other = UserDataStore::new(pairs.clone(), FIRST, ModuleId::DEFAULT, "list-2");
+        let other = UserDataStore::new(pairs.clone(), FIRST, None, "list-2");
         assert_eq!(other.get("u1").await.unwrap(), None);
 
         data.delete("u1").await.unwrap();
@@ -376,7 +383,7 @@ mod tests {
         assert!(data.get_temporary("damaged", NOW).await.is_err());
         assert!(data.use_once("damaged", NOW, |_| Some(())).await.is_err());
         // Not the data of others.
-        let other = "modules/first/default/other/u1".to_string();
+        let other = "modules/first/other/u1".to_string();
         pairs.set(other.clone(), "{}".to_string()).await.unwrap();
         set("u2", end + KEEP_DURATION).await.unwrap();
         assert!(data.get("u1").await.unwrap().is_some());
@@ -392,19 +399,20 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
         let deleted = [
-            "modules/first/default/settings/u1",
+            "modules/first/settings/u1",
             "modules/second/other/settings/u1",
-            "modules/first/default/other/u1",
-            "modules/first/default/other/u1/a",
+            "modules/first/other/u1",
+            "modules/first/other/u1/a",
+            "modules/second/other/list/u1/a",
         ];
         let kept = [
-            "modules/first/default/configuration",
-            "modules/first/default/settings",
-            "modules/first/default/settings/u11",
-            "modules/first/default/settings/u2/u1",
-            "modules/first/default/u1",
+            "modules/first/configuration",
+            "modules/first/settings",
+            "modules/first/settings/u11",
+            "modules/first/u1",
             "modules/settings/u1",
-            "other/first/default/settings/u1",
+            "modules/second/other/list/u2/u1",
+            "other/first/settings/u1",
         ];
         for key in deleted.iter().chain(&kept) {
             pairs.set(key.to_string(), "{}".to_string()).await.unwrap();

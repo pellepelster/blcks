@@ -38,7 +38,7 @@ impl ConfigurationStore {
     pub(crate) fn new(
         store: KeyValueStore,
         module_type: ModuleType,
-        id: ModuleId,
+        id: Option<ModuleId>,
         enabled: Option<&'static EnabledSetting>,
     ) -> Self {
         let key = key_of(module_type, id);
@@ -137,7 +137,7 @@ mod tests {
 
     const FIRST: ModuleType = ModuleType::new("first");
     const SECOND: ModuleType = ModuleType::new("second");
-    const OTHER: ModuleId = ModuleId::new("other");
+    const OTHER: Option<ModuleId> = Some(ModuleId::new("other"));
     static KEY: Setting = text("key");
     static NAME: Setting = text("name");
     static ON: EnabledSetting = EnabledSetting::new("On", "", false);
@@ -151,7 +151,11 @@ mod tests {
         Setting::new(name, "", "", setting_type)
     }
 
-    fn of(pairs: &KeyValueStore, module_type: ModuleType, id: ModuleId) -> ConfigurationStore {
+    fn of(
+        pairs: &KeyValueStore,
+        module_type: ModuleType,
+        id: Option<ModuleId>,
+    ) -> ConfigurationStore {
         ConfigurationStore::new(pairs.clone(), module_type, id, Some(&ON))
     }
 
@@ -168,7 +172,7 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
         let get = async |key: &str| pairs.get(key.to_string()).await.unwrap();
-        let own = of(&pairs, FIRST, ModuleId::DEFAULT);
+        let own = of(&pairs, FIRST, None);
         assert!(own.settings().await.unwrap().is_none() && !own.is_on().await.unwrap());
 
         let values = json!({ "enabled": true, "key": "k", "name": "n" });
@@ -177,12 +181,9 @@ mod tests {
         let settings = own.settings().await.unwrap().unwrap();
         assert_eq!(settings.text(&KEY) + &settings.text(&NAME), "kn");
         let object = json!({ "key": "k", "name": "n" }).to_string();
-        assert_eq!(
-            get("modules/first/default/configuration").await.unwrap(),
-            object
-        );
-        assert_eq!(get("modules/first/default/enabled").await.unwrap(), "true");
-        for (module_type, id) in [(FIRST, OTHER), (SECOND, ModuleId::DEFAULT), (SECOND, OTHER)] {
+        assert_eq!(get("modules/first/configuration").await.unwrap(), object);
+        assert_eq!(get("modules/first/enabled").await.unwrap(), "true");
+        for (module_type, id) in [(FIRST, OTHER), (SECOND, None), (SECOND, OTHER)] {
             let other = of(&pairs, module_type, id);
             assert!(!other.is_on().await.unwrap());
             assert!(other.get().await.unwrap().text(&KEY).is_empty());
@@ -202,11 +203,8 @@ mod tests {
         let values = json!({ "enabled": false, "key": "" });
         save(&own, values).await.unwrap();
         let object = json!({ "name": "n" }).to_string();
-        assert_eq!(
-            get("modules/first/default/configuration").await.unwrap(),
-            object
-        );
-        assert_eq!(get("modules/first/default/enabled").await, None);
+        assert_eq!(get("modules/first/configuration").await.unwrap(), object);
+        assert_eq!(get("modules/first/enabled").await, None);
         // An administrator still sees them, but the module does not.
         assert_eq!(own.get().await.unwrap().text(&NAME), "n");
         assert!(own.settings().await.unwrap().is_none());
@@ -217,7 +215,7 @@ mod tests {
     async fn module_8_a_module_without_an_off_switch_is_on() {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
-        let store = ConfigurationStore::new(pairs, FIRST, ModuleId::DEFAULT, None);
+        let store = ConfigurationStore::new(pairs, FIRST, None, None);
         assert!(store.is_on().await.unwrap() && store.settings().await.unwrap().is_some());
         save(&store, json!({ "key": "k" })).await.unwrap();
         let settings = store.settings().await.unwrap().unwrap();
@@ -229,10 +227,10 @@ mod tests {
     async fn settings_1_a_module_can_have_the_id_of_a_setting() {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
-        let store = of(&pairs, FIRST, ModuleId::new("enabled"));
+        let store = of(&pairs, FIRST, Some(ModuleId::new("enabled")));
         save(&store, json!({ "key": "k" })).await.unwrap();
-        let default = of(&pairs, FIRST, ModuleId::DEFAULT);
-        save(&default, json!({ "enabled": true })).await.unwrap();
+        let other = of(&pairs, FIRST, OTHER);
+        save(&other, json!({ "enabled": true })).await.unwrap();
         let settings = store.get().await.unwrap();
         assert!(!ON.is_on(&settings) && settings.text(&KEY) == "k");
     }
@@ -241,7 +239,7 @@ mod tests {
     async fn module_8_a_module_is_not_on_if_only_a_part_is_saved() {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
-        let store = of(&pairs, FIRST, ModuleId::DEFAULT);
+        let store = of(&pairs, FIRST, None);
         let save = async |values| save(&store, values).await;
         // The other settings can not be changed.
         store.store.fails.store(true, Ordering::Relaxed);
@@ -264,11 +262,8 @@ mod tests {
     async fn damaged_settings_can_be_saved_again() {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
-        let store = of(&pairs, FIRST, ModuleId::DEFAULT);
-        for key in [
-            "modules/first/default/configuration",
-            "modules/first/default/enabled",
-        ] {
+        let store = of(&pairs, FIRST, None);
+        for key in ["modules/first/configuration", "modules/first/enabled"] {
             pairs
                 .set(key.to_string(), "private".to_string())
                 .await

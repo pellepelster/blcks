@@ -4,7 +4,7 @@ use std::io;
 
 use async_trait::async_trait;
 use blcks_base::hex;
-use blcks_module::{BoxError, ModuleId, ModuleType};
+use blcks_module::{BoxError, ModuleType};
 use blcks_module_cluster::RaftClusterModule;
 use blcks_raft::{KeyValueList, WriteError};
 use serde::Serialize;
@@ -28,8 +28,8 @@ pub(crate) struct State {
 impl State {
     pub(crate) fn new(cluster: &RaftClusterModule, module_type: ModuleType) -> Self {
         Self {
-            entries: cluster.entries_of(module_type, ModuleId::DEFAULT, "state"),
-            proofs: cluster.entries_of(module_type, ModuleId::DEFAULT, "proofs"),
+            entries: cluster.entries_of(module_type, None, "state"),
+            proofs: cluster.entries_of(module_type, None, "proofs"),
             #[cfg(test)]
             fails: std::sync::atomic::AtomicBool::default(),
         }

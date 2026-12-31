@@ -23,14 +23,12 @@ impl ModuleType {
     }
 }
 
-/// Different for all modules of the same type on a node, and never changes (MODULE-2).
+/// Different for all modules of the same type on a node, and never changes. Only modules that share a type have
+/// one (MODULE-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ModuleId(&'static str);
 
 impl ModuleId {
-    /// Used by all modules that do not set a different one.
-    pub const DEFAULT: Self = Self::new("default");
-
     /// Panics if the ID is not valid, so it does not compile if it is used for a constant.
     pub const fn new(id: &'static str) -> Self {
         check_id(id);
@@ -61,21 +59,21 @@ pub fn module_path(module: &(impl Module + ?Sized)) -> String {
     if let Some(group) = module.group() {
         path = format!("{group}/{path}");
     }
-    if module.id() != ModuleId::DEFAULT {
-        path = format!("{path}/{}", module.id());
+    if let Some(id) = module.id() {
+        path = format!("{path}/{id}");
     }
     path
 }
 
 /// What a module is called in the health, different for each module of a node: its type, followed by a dot
-/// and its ID if that is not the default one.
+/// and its ID if it has one.
 pub fn module_key(module: &(impl Module + ?Sized)) -> String {
-    let (module_type, id) = (module.module_type(), module.id());
-    if id == ModuleId::DEFAULT {
-        return module_type.to_string();
+    let module_type = module.module_type();
+    match module.id() {
+        // Neither can contain a dot.
+        Some(id) => format!("{module_type}.{id}"),
+        None => module_type.to_string(),
     }
-    // Neither can contain a dot.
-    format!("{module_type}.{id}")
 }
 
 impl fmt::Display for ModuleType {

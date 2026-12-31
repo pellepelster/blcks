@@ -1061,7 +1061,7 @@ async fn data_2_everything_is_kept_encrypted() {
     let content = image(64, 32, ImageFormat::Png);
     let photo = module.add_photo(ANNA, content.as_slice()).await.unwrap();
     drop(module);
-    let path = directory.path().join("modules/grocery/default");
+    let path = directory.path().join("modules/grocery");
     let mut names = Vec::new();
     let mut directories = vec![path.clone()];
     while let Some(directory) = directories.pop() {

@@ -1,7 +1,7 @@
 //! Which sessions ended before they expire, for all nodes and also after a restart.
 
 use async_trait::async_trait;
-use blcks_module::{BoxError, ModuleId, ModuleType};
+use blcks_module::{BoxError, ModuleType};
 use blcks_module_cluster::RaftClusterModule;
 use blcks_raft::{KeyValueList, WriteError};
 
@@ -14,7 +14,7 @@ pub struct ReplicatedEndedSessions(KeyValueList);
 impl ReplicatedEndedSessions {
     /// Of one login module.
     pub fn new(cluster: &RaftClusterModule, login: ModuleType) -> Self {
-        Self(cluster.entries_of(login, ModuleId::DEFAULT, ENDED_SESSIONS))
+        Self(cluster.entries_of(login, None, ENDED_SESSIONS))
     }
 
     /// Nobody accepts these anymore, also if the clocks of the nodes are different.
@@ -68,7 +68,7 @@ mod tests {
     async fn data_5_each_ended_session_is_an_own_entry_until_it_has_expired() {
         let directory = TempDir::new().unwrap();
         let (cluster, pairs) = testing::start(directory.path()).await;
-        let entry = |id: &str| format!("modules/email/default/ended-sessions/{id}");
+        let entry = |id: &str| format!("modules/email/ended-sessions/{id}");
         pairs.set(entry("s0"), "1000".to_string()).await.unwrap();
         let ended = ReplicatedEndedSessions::new(&cluster, LOGIN);
 

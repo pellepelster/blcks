@@ -5,17 +5,18 @@ What the modules of a node have in common. The rules of this document have the p
 - `MODULE-1` **Each module has a type.** The type says what kind of module it is, e.g. `cluster`, and conforms to
   `NAMING-1`. Different kinds of modules never have the same type. A type never changes and is never used again, because
   the stored data of the module is found by it.
-- `MODULE-2` **Each module has an id.** The id is `default`, unless the module sets a different one, and conforms to
-  `NAMING-1`. No two modules of a node have the same type and the same id. The id never changes, because the stored
-  data of the module is found by it.
+- `MODULE-2` **Only modules that share a type have ids.** If a node can have more than one module of a type, each of
+  them has a different id, which conforms to `NAMING-1`. A module of any other type has no id, and its paths and keys do
+  not have the part `<id>` that other rules show. An id never changes, and a type never changes between the two, because
+  the stored data of the module is found by them.
 - `MODULE-3` **A module uses only its own directory.** A module stores all its data below
   `<controller data directory>/modules/<type>/<id>/`, and gets the data of another module only through that module. Only
   the module that manages the data directory counts the files of other modules and their sizes, but never opens them.
 - `MODULE-4` **Each module reports its health.** The health is `healthy`, `degraded` or `unavailable`. A module can
   add details, but never a secret or stored content. The health of a node is the worst health of its modules.
 - `MODULE-5` **The API path names the module.** All API endpoints of a module are below `/v1/<group>/<type>/<id>/`, e.g.
-  `/v1/login/admin-token/begin`. Modules that do the same task in different ways have the same group. The path has no
-  group if the module has none, and no id if the id is `default`, e.g. `/v1/grocery/lists`. Endpoints that are only for
+  `/v1/login/admin-token/begin`. Modules that do the same task in different ways have the same group. The path has a
+  group or an id only if the module has one, e.g. `/v1/grocery/lists` has neither. Endpoints that are only for
   administrators, and no others, are below `admin` in the path of the module, e.g. `/v1/cluster/admin/status`, or below
   `/v1/admin/` if they belong to no module. Groups, types and ids are never `admin` and never equal to another part at
   the same place in a path, thus each path belongs to only one module.

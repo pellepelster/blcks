@@ -6,7 +6,7 @@ use std::sync::Arc;
 use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module::{BoxError, ControllerDataDirectory, ModuleId, Progress};
+use blcks_module::{BoxError, ControllerDataDirectory, Progress};
 use blcks_object_data::{ObjectStorage, RotationError, RotationReport};
 
 use crate::GroceryModule;
@@ -26,7 +26,7 @@ impl GroceryStorage {
         directory: &ControllerDataDirectory,
         keys: &[StorageKey],
     ) -> Result<Self, BoxError> {
-        let path = directory.database(GroceryModule::TYPE, ModuleId::DEFAULT, DATABASE);
+        let path = directory.database(GroceryModule::TYPE, None, DATABASE);
         Ok(Self {
             database: Arc::new(EncryptedDatabase::open(&path, keys, MIGRATIONS)?),
             photos: Photos::open(directory, keys)?,
@@ -39,7 +39,7 @@ impl GroceryStorage {
     }
 
     pub fn exists(directory: &ControllerDataDirectory) -> io::Result<bool> {
-        let path = directory.database(GroceryModule::TYPE, ModuleId::DEFAULT, DATABASE);
+        let path = directory.database(GroceryModule::TYPE, None, DATABASE);
         EncryptedDatabase::exists(&path)
     }
 

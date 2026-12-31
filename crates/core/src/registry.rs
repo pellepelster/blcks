@@ -25,7 +25,7 @@ type Running = Pin<Box<dyn Future<Output = Result<(), BoxError>> + Send>>;
 struct Identity {
     kind: TypeId,
     module_type: ModuleType,
-    id: ModuleId,
+    id: Option<ModuleId>,
 }
 
 /// All modules are kept until this is dropped, also if they ended before.
@@ -99,6 +99,13 @@ impl Registry {
                 let error = format!(
                     "there is already a module {}, another one needs a different ID",
                     module_key(new)
+                );
+                return Err(error.into());
+            }
+            // The ID of one could be the name of what the other one stores (MODULE-2).
+            if old.id.is_none() || id.is_none() {
+                let error = format!(
+                    "there is already a module of the type {module_type}, so all of them need an ID"
                 );
                 return Err(error.into());
             }
@@ -254,9 +261,8 @@ mod tests {
             ModuleType::new(self.name.split('.').next().unwrap())
         }
 
-        fn id(&self) -> ModuleId {
-            let id = self.name.split_once('.').map(|(_, id)| ModuleId::new(id));
-            id.unwrap_or(ModuleId::DEFAULT)
+        fn id(&self) -> Option<ModuleId> {
+            (self.name.split_once('.')).map(|(_, id)| ModuleId::new(id))
         }
 
         fn name(&self) -> &'static str {
@@ -386,12 +392,14 @@ mod tests {
 
     #[tokio::test]
     async fn module_2_modules_of_the_same_type_have_unique_ids() {
-        let (mut registry, events) = started(&[("a", Runs), ("a.x", Runs), ("b.x", Runs)]).await;
-        for (name, key) in [
-            ("a", "a"),
-            ("a.default", "a"),
-            ("a.x", "a.x"),
-            ("b.x", "b.x"),
+        let (mut registry, events) = started(&[("a", Runs), ("b.x", Runs), ("b.y", Runs)]).await;
+        for (name, message) in [
+            ("a", "already a module a,"),
+            ("b.x", "already a module b.x,"),
+            ("b.y", "already a module b.y,"),
+            // Either all have one, or there is only one module.
+            ("a.x", "already a module of the type a,"),
+            ("b", "already a module of the type b,"),
         ] {
             let module = TestModule {
                 name,
@@ -399,22 +407,21 @@ mod tests {
                 events: events.clone(),
             };
             let error = registry.start(module, pending()).await.err().unwrap();
-            let message = format!("already a module {key},");
-            assert!(error.to_string().contains(&message), "{error}");
+            assert!(error.to_string().contains(message), "{error}");
         }
         // The rejected ones were not started.
-        let expected = ["pre_start a", "pre_start a.x", "pre_start b.x"];
+        let expected = ["pre_start a", "pre_start b.x", "pre_start b.y"];
         assert_eq!(*events.lock().unwrap(), expected);
         let health = registry.health();
         let modules = health.check().await.modules;
-        assert!(modules.into_keys().eq(["a", "a.x", "b.x"]));
-        assert_eq!(health.check_module("a.x").await.unwrap().name, "a.x");
+        assert!(modules.into_keys().eq(["a", "b.x", "b.y"]));
+        assert_eq!(health.check_module("b.x").await.unwrap().name, "b.x");
         assert!(health.check_module("b").await.is_none());
     }
 
     #[tokio::test]
     async fn module_1_different_kinds_never_have_the_same_type() {
-        struct Other(ModuleId, Events);
+        struct Other(Option<ModuleId>, Events);
 
         #[async_trait]
         impl Module for Other {
@@ -422,7 +429,7 @@ mod tests {
                 ModuleType::new("a")
             }
 
-            fn id(&self) -> ModuleId {
+            fn id(&self) -> Option<ModuleId> {
                 self.0
             }
 
@@ -446,7 +453,7 @@ mod tests {
 
         let (mut registry, events) = started(&[("a", Runs)]).await;
         // A different ID does not help.
-        for id in [ModuleId::DEFAULT, ModuleId::new("x")] {
+        for id in [None, Some(ModuleId::new("x"))] {
             let started = registry.start(Other(id, events.clone()), pending()).await;
             let error = started.err().unwrap().to_string();
             let message = "already a different kind of module with the type a";

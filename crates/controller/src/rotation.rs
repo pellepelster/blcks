@@ -102,7 +102,7 @@ mod tests {
     use std::pin::pin;
 
     use blcks_encryption::Secret;
-    use blcks_module::ModuleId;
+
     use blcks_module_grocery::GroceryModule;
     use blcks_object_data::{FilesystemObjectStorage, ObjectStorage};
     use tempfile::TempDir;
@@ -129,7 +129,7 @@ mod tests {
     /// The photos of the grocery lists are the only objects.
     fn photos(directory: &TempDir) -> PathBuf {
         let directory = ControllerDataDirectory::new(directory.path());
-        directory.objects(GroceryModule::TYPE, ModuleId::DEFAULT, "photos")
+        directory.objects(GroceryModule::TYPE, None, "photos")
     }
 
     async fn open_objects(

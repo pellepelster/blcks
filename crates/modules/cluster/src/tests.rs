@@ -19,23 +19,23 @@ async fn data_5_a_module_gets_only_the_entries_of_its_own_list() {
     let directory = TempDir::new().unwrap();
     let pairs = start(&directory).await;
     let of = |module_type, id, list| pairs.clone().below(list_prefix(module_type, id, list));
-    let own = of(FIRST, ModuleId::DEFAULT, "list");
+    let own = of(FIRST, None, "list");
     assert!(own.list().await.unwrap().is_empty());
     let others = [
-        of(FIRST, ModuleId::DEFAULT, "list-2"),
-        of(FIRST, ModuleId::new("other"), "list"),
-        of(ModuleType::new("second"), ModuleId::DEFAULT, "list"),
+        of(FIRST, None, "list-2"),
+        of(FIRST, Some(ModuleId::new("other")), "list"),
+        of(ModuleType::new("second"), None, "list"),
     ];
     for other in &others {
         other.add("a", "other".to_string()).await.unwrap();
     }
     // The settings are next to it.
-    let setting = "modules/first/default/list".to_string();
+    let setting = "modules/first/list".to_string();
     pairs.set(setting, "setting".to_string()).await.unwrap();
     assert!(own.list().await.unwrap().is_empty());
 
     own.add("b", "1".to_string()).await.unwrap();
-    let key = "modules/first/default/list/b".to_string();
+    let key = "modules/first/list/b".to_string();
     assert_eq!(pairs.get(key.clone()).await.unwrap().unwrap(), "1");
     // The API does not show it.
     assert!(key.starts_with(PREFIX));
@@ -54,7 +54,7 @@ async fn data_5_a_module_gets_only_the_entries_of_its_own_list() {
 async fn data_5_entries_that_are_added_at_the_same_time_do_not_get_lost() {
     let directory = TempDir::new().unwrap();
     let pairs = start(&directory).await;
-    let store = pairs.below(list_prefix(FIRST, ModuleId::DEFAULT, "list"));
+    let store = pairs.below(list_prefix(FIRST, None, "list"));
     let add = async |name: &str, value: &str| store.add(name, value.to_string()).await;
     let both = tokio::join!(add("a", "1"), add("b", "2"));
     assert!(both.0.is_ok() && both.1.is_ok());
@@ -74,7 +74,7 @@ async fn data_5_entries_that_are_added_at_the_same_time_do_not_get_lost() {
 async fn data_5_changes_of_the_same_entry_do_not_get_lost() {
     let directory = TempDir::new().unwrap();
     let pairs = start(&directory).await;
-    let store = pairs.below(list_prefix(FIRST, ModuleId::DEFAULT, "list"));
+    let store = pairs.below(list_prefix(FIRST, None, "list"));
     let append = async |text: &str| {
         let change = |old: &str| Ok(format!("{old}{text}"));
         store.update_existing("a", change).await

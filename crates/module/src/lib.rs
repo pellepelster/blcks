@@ -43,9 +43,9 @@ pub trait Module: Send + Sync + 'static {
     fn module_type(&self) -> ModuleType;
 
     /// Different for each module of the same type, and never changes (MODULE-2). Only has to
-    /// be implemented if a node can have more than one of them.
-    fn id(&self) -> ModuleId {
-        ModuleId::DEFAULT
+    /// be implemented if a node can have more than one of them, then all of them need one.
+    fn id(&self) -> Option<ModuleId> {
+        None
     }
 
     /// Comes before the type in the paths of the API (MODULE-5).

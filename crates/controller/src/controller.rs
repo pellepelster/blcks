@@ -13,7 +13,7 @@ use blcks_core::{Registry, show_progress};
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
 use blcks_http_api::{Api, PublicPorts};
-use blcks_module::{BoxError, ControllerDataDirectory, ModuleId};
+use blcks_module::{BoxError, ControllerDataDirectory};
 use blcks_module_acme::{AcmeModule, AcmeParameters};
 use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
@@ -167,25 +167,21 @@ impl Controller {
         let settings = SettingsModule::new(&cluster);
         let settings = registry.start(settings, self.stopped()).await?;
         let (module_type, enabled) = (OpenRouterModule::TYPE, OpenRouterModule::ENABLED);
-        let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
+        let own = settings.of(module_type, None, Some(enabled));
         let openrouter = OpenRouterModule::new(own, &openrouter_parameters)?;
         let openrouter = registry.start(openrouter, self.stopped()).await?;
         let users = UsersModule::new(&cluster);
         let users = registry.start(users, self.stopped()).await?;
         let (module_type, enabled) = (AcmeModule::TYPE, AcmeModule::ENABLED);
-        let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
+        let own = settings.of(module_type, None, Some(enabled));
         let acme = AcmeModule::new(&cluster, own, acme_parameters)?;
         let acme = registry.start(acme, self.stopped()).await?;
-        let own = settings.of(
-            MailModule::TYPE,
-            ModuleId::DEFAULT,
-            Some(MailModule::ENABLED),
-        );
+        let own = settings.of(MailModule::TYPE, None, Some(MailModule::ENABLED));
         let mail = registry.start(MailModule::new(own), self.stopped()).await?;
         if let Some(storage) = grocery {
             let (module_type, enabled) = (GroceryModule::TYPE, GroceryModule::ENABLED);
-            let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
-            let user_settings = settings.of_users(module_type, ModuleId::DEFAULT);
+            let own = settings.of(module_type, None, Some(enabled));
+            let user_settings = settings.of_users(module_type, None);
             let grocery =
                 GroceryModule::new(storage, own, openrouter, users.clone(), user_settings);
             registry.start(grocery, self.stopped()).await?;
@@ -203,7 +199,7 @@ impl Controller {
                 EmailAuthenticationModule::TYPE,
                 EmailAuthenticationModule::ENABLED,
             );
-            let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
+            let own = settings.of(module_type, None, Some(enabled));
             let ended = ReplicatedEndedSessions::new(&cluster, module_type);
             let login = EmailAuthenticationModule::new(own, mail, sessions)
                 .with_users(users.clone())

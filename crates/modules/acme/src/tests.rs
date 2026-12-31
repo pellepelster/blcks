@@ -1,7 +1,6 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use blcks_module::ModuleId;
 use blcks_module_cluster::testing;
 use blcks_module_settings::SettingsModule;
 use blcks_raft::KeyValueStore;
@@ -99,22 +98,18 @@ impl Setup {
     /// One more node, as far as the module can tell.
     fn module(&self) -> AcmeModule {
         let settings = SettingsModule::new(&self.cluster);
-        let settings = settings.of(
-            AcmeModule::TYPE,
-            ModuleId::DEFAULT,
-            Some(AcmeModule::ENABLED),
-        );
+        let settings = settings.of(AcmeModule::TYPE, None, Some(AcmeModule::ENABLED));
         AcmeModule::with_authority(&self.cluster, settings, None, self.authority.clone())
     }
 
     async fn set(&self, domain: &str, accept_terms: bool) {
         let settings = json!({"domain": domain, "accept-terms": accept_terms});
-        let key = "modules/acme/default/configuration".to_string();
+        let key = "modules/acme/configuration".to_string();
         self.pairs.set(key, settings.to_string()).await.unwrap();
     }
 
     async fn enable(&self, enabled: bool) {
-        let key = "modules/acme/default/enabled".to_string();
+        let key = "modules/acme/enabled".to_string();
         self.pairs.set(key, enabled.to_string()).await.unwrap();
     }
 
@@ -203,9 +198,9 @@ async fn data_5_everything_is_below_the_key_of_the_module() {
     assert_eq!(
         new,
         [
-            "modules/acme/default/state/account",
-            "modules/acme/default/state/certificate",
-            "modules/acme/default/state/order"
+            "modules/acme/state/account",
+            "modules/acme/state/certificate",
+            "modules/acme/state/order"
         ]
     );
     let Health { details, .. } = module.health().await;
@@ -371,7 +366,7 @@ async fn replaces_a_damaged_certificate_and_account() {
         .to_string(),
     ] {
         for name in ["certificate", "account"] {
-            let key = format!("modules/acme/default/state/{name}");
+            let key = format!("modules/acme/state/{name}");
             setup.pairs.set(key, damaged.clone()).await.unwrap();
         }
         let orders = setup.orders();
@@ -379,7 +374,7 @@ async fn replaces_a_damaged_certificate_and_account() {
         module.step(START).await.unwrap();
         assert_eq!(setup.orders(), orders + 1);
         assert!(certificate_of(&module).is_some());
-        let order = "modules/acme/default/state/order".to_string();
+        let order = "modules/acme/state/order".to_string();
         setup.pairs.delete(order).await.unwrap();
     }
 }

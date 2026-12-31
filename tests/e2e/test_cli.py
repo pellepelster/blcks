@@ -55,7 +55,7 @@ def test_users_and_keys(setup: Setup) -> None:
     assert works(setup, "cluster", "kv", "get", "a/b c") == "line 1\nline 2"
     works(setup, "cluster", "kv", "delete", "a/b c", "--yes")
     fails(setup, "cluster", "kv", "get", "a/b c")
-    assert "belongs to a module" in fails(setup, "cluster", "kv", "get", "modules/mail/default/configuration")
+    assert "belongs to a module" in fails(setup, "cluster", "kv", "get", "modules/mail/configuration")
 
     assert "BLCKS_ADMIN_TOKEN" in fails(setup, "whoami", token="wrong")
     assert "BLCKS_ADMIN_TOKEN" in fails(setup, "whoami", token="")

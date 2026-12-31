@@ -3,7 +3,7 @@
 use std::io;
 
 use blcks_encryption::envelope::StorageKey;
-use blcks_module::{BoxError, ControllerDataDirectory, ModuleId};
+use blcks_module::{BoxError, ControllerDataDirectory};
 use blcks_raft::Storage;
 
 use crate::constants::{DATABASE, TYPE};
@@ -17,11 +17,11 @@ pub fn open_with(
     directory: &ControllerDataDirectory,
     keys: &[StorageKey],
 ) -> Result<Storage, BoxError> {
-    Storage::open(&directory.database(TYPE, ModuleId::DEFAULT, DATABASE), keys)
+    Storage::open(&directory.database(TYPE, None, DATABASE), keys)
 }
 
 pub fn exists(directory: &ControllerDataDirectory) -> io::Result<bool> {
-    Storage::exists(&directory.database(TYPE, ModuleId::DEFAULT, DATABASE))
+    Storage::exists(&directory.database(TYPE, None, DATABASE))
 }
 
 #[cfg(test)]
@@ -42,11 +42,7 @@ mod tests {
         assert!(!exists(&directory).unwrap());
         let storage = open(&directory, &key()).unwrap();
         assert!(exists(&directory).unwrap());
-        assert!(
-            root.path()
-                .join("data/modules/cluster/default/blcks.db")
-                .is_file()
-        );
+        assert!(root.path().join("data/modules/cluster/blcks.db").is_file());
         let files: Vec<_> = std::fs::read_dir(root.path().join("data"))
             .unwrap()
             .map(|entry| entry.unwrap().file_name())
